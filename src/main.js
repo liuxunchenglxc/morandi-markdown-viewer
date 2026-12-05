@@ -93,7 +93,6 @@ function readLibraryRecord(db) {
   });
 }
 async function persistLibrary() {
-  if(!state.files.length) return;
   let db;
   try {
     db=await openSessionDb();
@@ -104,7 +103,8 @@ async function persistLibrary() {
     const selectedPath=state.file?filePath(state.file):'';
     await new Promise((resolve,reject)=>{
       const tx=db.transaction(DB_STORE,'readwrite'), store=tx.objectStore(DB_STORE);
-      store.put({files,selectedPath,savedAt:Date.now()},LIBRARY_KEY);
+      if(files.length) store.put({files,selectedPath,savedAt:Date.now()},LIBRARY_KEY);
+      else store.delete(LIBRARY_KEY);
       store.delete(LEGACY_KEY);
       tx.oncomplete=resolve; tx.onerror=()=>reject(tx.error); tx.onabort=()=>reject(tx.error);
     });
@@ -119,6 +119,7 @@ async function removeFromLibrary(file) {
   const url=state.objectUrls.get(file);
   if(url) { URL.revokeObjectURL(url); state.objectUrls.delete(file); }
   const remaining=state.files.filter(isMarkdownFile);
+  if(!remaining.length) state.files=[];
   if(state.file===file) {
     state.file=remaining[0]||null;
     if(state.file) await renderDocument();
