@@ -81,3 +81,19 @@
   .topbar-leading{gap:6px}
   .toolbar{gap:2px}
 }
+
+/* Final reader refinements */
+.brand-mark{overflow:hidden;}
+.brand-mark svg{display:block;width:100%;height:100%;}
+.back-to-top{background:#596f91;color:#fff;border-color:rgba(255,255,255,.22);}
+.back-to-top:hover{background:#465d80;}
+:root[data-theme=dark] .back-to-top{background:#536d91;color:#fff;border-color:rgba(255,255,255,.2);}
+:root[data-theme=dark] .back-to-top:hover{background:#647fa5;}
+.toc-number{color:#796b91;}
+:root[data-theme=dark] .toc-number{color:#b7a8d0;}
+.workspace{min-height:calc(100vh - 66px);}
+.welcome{min-height:calc(100vh - 66px);}
+.document{min-height:calc(100vh - 66px);}
+.reader-area{overflow:visible;}
+.mobile-sidebar-close{display:none!important;}
+@media(max-width:760px){.welcome{min-height:calc(100dvh - 66px);}.document{min-height:0;}}
