@@ -15,7 +15,7 @@ import { codeToHtml } from 'shiki';
 import { transformerNotationDiff, transformerNotationHighlight, transformerNotationWordHighlight } from '@shikijs/transformers';
 
 const $ = (selector) => document.querySelector(selector);
-const state = { theme: 'light', file: null, files: [], objectUrls: new Map(), toc: [], sidebar: true, rendering: false };
+const state = { theme: 'light', file: null, files: [], objectUrls: new Map(), toc: [], sidebar: !window.matchMedia('(max-width: 760px)').matches, rendering: false };
 const iconPaths = {
   'folder-open':'<path d="m6 14 1.5-7h12L21 14"/><path d="M3 19h18l-2-8H5z"/><path d="M3 8V5h6l2 2h10v2"/>',
   moon:'<path d="M20.985 12.486A9 9 0 1 1 11.514 3.015a7 7 0 0 0 9.471 9.471"/>',
@@ -71,6 +71,32 @@ $('#app').innerHTML = `
   </main>
   <div class="toast" id="toast" role="status"></div>
 `;
+
+if (!state.sidebar) { $('#sidebar').classList.add('collapsed'); $('#sidebar-toggle').innerHTML = icon('panel-left-open', 17); }
+const DB_NAME = 'morandi-markdown-viewer', DB_STORE = 'sessions';
+function openSessionDb() { return new Promise((resolve, reject) => { const req = indexedDB.open(DB_NAME, 1); req.onupgradeneeded = () => { if (!req.result.objectStoreNames.contains(DB_STORE)) req.result.createObjectStore(DB_STORE); }; req.onsuccess = () => resolve(req.result); req.onerror = () => reject(req.error); }); }
+async function saveSession() {
+  if (!state.file || !state.files.length) return;
+  let db;
+  try {
+    db = await openSessionDb();
+    const files = await Promise.all(state.files.map(async file => ({ name:file.name, relativePath:file.webkitRelativePath || file.name, type:file.type || '', lastModified:file.lastModified || Date.now(), data:await file.arrayBuffer() })));
+    await new Promise((resolve,reject) => { const tx=db.transaction(DB_STORE,'readwrite'); tx.objectStore(DB_STORE).put({ files, selectedIndex:state.files.indexOf(state.file), savedAt:Date.now() },'last-session'); tx.oncomplete=resolve; tx.onerror=()=>reject(tx.error); tx.onabort=()=>reject(tx.error); });
+  } catch(error) { console.warn('IndexedDB save failed',error); toast('文档已打开，但浏览器暂存失败：'+(error.name==='QuotaExceededError'?'存储空间不足':'请检查浏览器存储权限')); }
+  finally { db?.close(); }
+}
+async function restoreSession() {
+  let db;
+  try {
+    db=await openSessionDb();
+    const record=await new Promise((resolve,reject)=>{ const tx=db.transaction(DB_STORE,'readonly'); const req=tx.objectStore(DB_STORE).get('last-session'); req.onsuccess=()=>resolve(req.result); req.onerror=()=>reject(req.error); });
+    if(!record?.files?.length) return;
+    state.files=record.files.map(item=>{ const file=new File([item.data],item.name,{type:item.type,lastModified:item.lastModified}); Object.defineProperty(file,'webkitRelativePath',{configurable:true,value:item.relativePath}); return file; });
+    state.file=state.files[Math.min(record.selectedIndex || 0,state.files.length-1)];
+    await renderDocument();
+  } catch(error) { console.warn('IndexedDB restore failed',error); toast('上次文档暂存无法恢复，请重新打开文件'); }
+  finally { db?.close(); }
+}
 
 function toast(message) { const el=$('#toast'); el.textContent=message; el.classList.add('show'); clearTimeout(el._timer); el._timer=setTimeout(()=>el.classList.remove('show'),2800); }
 function setTheme(theme) {
@@ -157,9 +183,11 @@ function transformCallouts(tokens, md) {
 }
 function buildToc(tokens) {
   const headings=[];
+  const counters=[];
+  let previousLevel=0;
   for(let i=0;i<tokens.length;i++) if(tokens[i].type==='heading_open') {
     const inline=tokens[i+1]; const text=(inline?.children||[]).map(t=>t.content||'').join('').trim(); const id=tokens[i].attrGet('id');
-    if(id&&text&&!/^目录$|^table of contents$/i.test(text)) headings.push({id,text,level:Number(tokens[i].tag.slice(1))});
+    if(id&&text&&!/^目录$|^table of contents$/i.test(text)) { const level=Number(tokens[i].tag.slice(1)); if(previousLevel===0){ counters[1]=1; for(let d=2;d<=level;d++) counters[d]=1; } else { for(let d=previousLevel+1;d<level;d++) counters[d]=1; counters[level]=(counters[level]||0)+1; } counters.length=level+1; previousLevel=level; headings.push({id,text,level,number:counters.slice(1,level+1).join('.')}); }
   }
   state.toc=headings;
   return headings.length?`<div class="md-toc"><div class="md-toc-title">目录</div><ol>${headings.map(h=>`<li class="level-${h.level}"><a href="#${encodeURIComponent(h.id)}">${escapeHtml(h.text)}</a></li>`).join('')}</ol></div>`:'';
@@ -207,7 +235,7 @@ async function renderDocument() {
     $('#file-card').classList.remove('empty'); $('#file-card').innerHTML=`<div class="file-icon">${icon('file-text',20)}</div><div class="file-meta"><strong>${escapeHtml(state.file.name)}</strong><span>${(source.length).toLocaleString()} 字符</span></div>`;
     $('#word-count').textContent=`${source.length.toLocaleString()} 字符 · ${tokens.filter(t=>t.type==='heading_open').length} 个标题`;
     $('#outline-count').textContent=String(state.toc.length);
-    $('#outline').innerHTML=state.toc.length?state.toc.map(h=>`<a class="outline-link level-${h.level}" href="#${encodeURIComponent(h.id)}" title="${escapeHtml(h.text)}">${escapeHtml(h.text)}</a>`).join(''):'<div class="outline-empty">没有检测到标题</div>';
+    $('#outline').innerHTML=state.toc.length?state.toc.map(h=>`<a class="outline-link level-${h.level}" href="#${encodeURIComponent(h.id)}" title="${escapeHtml(h.text)}"><span class="outline-number">${h.number}</span><span>${escapeHtml(h.text)}</span></a>`).join(''):'<div class="outline-empty">没有检测到标题</div>';
     $('#outline').querySelectorAll('a').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();document.getElementById(decodeURIComponent(a.hash.slice(1)))?.scrollIntoView({behavior:'smooth',block:'start'});}));
     createIcons({ icons: { Sun, Moon, FolderOpen, FileText, Printer, PanelLeftClose, PanelLeftOpen, ListTree, ChevronDown, X, Upload, BookOpen, ShieldCheck, AlertCircle, LoaderCircle } });
   } catch(error) { console.error(error); toast('渲染失败：'+error.message); $('#doc-status').textContent='ERROR'; }
@@ -219,7 +247,7 @@ function openFiles(files) {
   const markdownFiles=list.filter(f=>/\.(md|markdown|mdown|mkd)$/i.test(f.name));
   const mdFile=markdownFiles.find(f=>/^readme\.md$/i.test(f.name))||markdownFiles[0];
   if(!mdFile) { toast('请选择 Markdown 文件'); return; }
-  state.file=mdFile; renderDocument();
+  state.file=mdFile; renderDocument(); saveSession();
 }
 $('#open-file').onclick=$('#welcome-open').onclick=()=>$('#file-input').click();
 $('#file-input').onchange=e=>openFiles(e.target.files);
@@ -235,3 +263,4 @@ workspace.addEventListener('drop',e=>{e.preventDefault();$('#drop-overlay').clas
 document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='o'){e.preventDefault();$('#file-input').click();} if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='p'&&state.file){e.preventDefault();window.print();}});
 window.addEventListener('beforeunload',()=>state.objectUrls.forEach(URL.revokeObjectURL));
 setTheme('light');
+restoreSession();
