@@ -111,8 +111,8 @@ function transformCallouts(tokens, md) {
       else if(inlineIndex>=0&&pClose<0&&tokens[j].type==='paragraph_close') { pClose=j; break; }
     }
     if(inlineIndex<0||pOpen<0||pClose<0) continue;
-    const inline=tokens[inlineIndex], first=inline.content.split('\\n')[0];
-    const match=first.match(/^\\s*\\[!([\\w-]+)\\]([+-])?(?:\\s+(.*))?\\s*$/i);
+    const inline=tokens[inlineIndex], first=inline.content.split('\n')[0];
+    const match=first.match(/^\s*\[!([\w-]+)\]([+-])?(?:\s+(.*))?\s*$/i);
     if(!match) continue;
     const raw=match[1].toLowerCase(), type=aliases[raw]||raw;
     const canonical=calloutTitles[type]?type:'note';
@@ -123,7 +123,7 @@ function transformCallouts(tokens, md) {
     tokens[i].attrSet('data-callout-title',title);
     tokens[i].attrSet('data-callout-icon',glyph);
     tokens[i].attrSet('data-callout-type',raw);
-    const rest=inline.content.slice(first.length).replace(/^\\s*\\n?/,'');
+    const rest=inline.content.slice(first.length).replace(/^\s*\n?/,'');
     if(rest) {
       inline.content=rest;
       const parsed=md.parseInline(rest,{}).find(t=>t.type==='inline');
@@ -138,9 +138,9 @@ function transformCallouts(tokens, md) {
       const detailsClass=`mg-callout-details mg-callout-details-${canonical}`;
       const open=fold==='+';
       const html=(content)=>({type:'html_block',tag:'',attrs:null,map:null,nesting:0,level:tokens[i].level||0,children:null,content,markup:'',info:'',meta:null,block:true,hidden:false});
-      tokens.splice(close+1,0,html('</details>\\n'));
-      tokens.splice(i+1,0,html(`<summary><span class="mg-callout-icon" aria-hidden="true">${glyph}</span><span class="mg-callout-summary-title">${escapeHtml(title)}</span></summary>\\n`));
-      tokens.splice(i,0,html(`<details class="${detailsClass}" data-callout-type="${escapeHtml(raw)}"${open?' open':''}>\\n`));
+      tokens.splice(close+1,0,html('</details>\n'));
+      tokens.splice(i+1,0,html(`<summary><span class="mg-callout-icon" aria-hidden="true">${glyph}</span><span class="mg-callout-summary-title">${escapeHtml(title)}</span></summary>\n`));
+      tokens.splice(i,0,html(`<details class="${detailsClass}" data-callout-type="${escapeHtml(raw)}"${open?' open':''}>\n`));
     }
   }
 }
