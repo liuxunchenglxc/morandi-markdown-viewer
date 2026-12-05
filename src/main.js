@@ -24,10 +24,8 @@ const iconPaths = {
   sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/>',
   printer:'<path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v8H6z"/>',
   'file-text':'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8m-8 4h8"/>',
-  'file-plus':'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h7"/><path d="M14 2v6h6M8 13h7m-7 4h5"/><path d="M19 15v6m-3-3h6"/>,
-  'arrow-up':'<path d="m5 12 7-7 7 7M12 19V5"/>,
-  'panel-left-close':'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18m8-12-3 3 3 3"/>,
-  'panel-left-open':'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18m5-12 3 3-3 3"/>',
+  'file-plus':'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h7"/><path d="M14 2v6h6M8 13h7m-7 4h5"/><path d="M19 15v6m-3-3h6"/>',
+  'arrow-up':'<path d="m5 12 7-7 7 7M12 19V5"/>',
   'panel-left-close':'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18m8-12-3 3 3 3"/>',
   'panel-left-open':'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18m5-12 3 3-3 3"/>',
   'shield-check':'<path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11"/><path d="m9 12 2 2 4-4"/>',
@@ -318,6 +316,14 @@ workspace.addEventListener('dragover',e=>{e.preventDefault();$('#drop-overlay').
 workspace.addEventListener('dragleave',e=>{if(!workspace.contains(e.relatedTarget))$('#drop-overlay').classList.remove('visible');});
 workspace.addEventListener('drop',e=>{e.preventDefault();$('#drop-overlay').classList.remove('visible');openFiles(e.dataTransfer.files);});
 document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='o'){e.preventDefault();$('#file-input').click();} if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='p'&&state.file){e.preventDefault();window.print();}});
+const backToTop=$('#back-to-top');
+function updateBackToTop() {
+  const scrollTop=Math.max(window.scrollY||0,document.documentElement.scrollTop||0,$('.reader-area').scrollTop||0);
+  backToTop.hidden=scrollTop<420;
+}
+window.addEventListener('scroll',updateBackToTop,{passive:true});
+$('.reader-area').addEventListener('scroll',updateBackToTop,{passive:true});
+backToTop.onclick=()=>window.scrollTo({top:0,behavior:'smooth'});
 window.addEventListener('beforeunload',()=>state.objectUrls.forEach(URL.revokeObjectURL));
 setTheme(state.theme);
 restoreSession();
