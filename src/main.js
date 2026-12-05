@@ -310,42 +310,19 @@ $('#file-input').onchange=e=>openFiles(e.target.files);
 $('#folder-open').onclick=()=>$('#folder-input').click();
 $('#folder-input').onchange=e=>openFiles(e.target.files);
 $('#theme-toggle').onclick=()=>setTheme(state.theme==='light'?'dark':'light');
-$('#export-pdf').onclick=async()=>{
+$('#export-pdf').onclick=()=>{
   if(!state.file||$('#export-pdf').disabled) return;
-  const button=$('#export-pdf');
   const folded=[...$('#document').querySelectorAll('details.mg-callout-details')].map(el=>({el,open:el.open}));
-  button.disabled=true;
-  toast('正在生成 A4 PDF…');
-  try {
-    folded.forEach(item=>{item.el.open=true;});
-    const module=await import('html2pdf.js');
-    const html2pdf=module.default||module;
-    const background=getComputedStyle(document.body).backgroundColor||'#ffffff';
-    const filename=state.file.name.replace(/\.(md|markdown|mdown|mkd)$/i,'')+'.pdf';
-    await html2pdf().set({
-      margin:0,
-      filename,
-      image:{type:'jpeg',quality:0.97},
-      html2canvas:{
-        scale:2,useCORS:true,allowTaint:false,backgroundColor:background,logging:false,scrollY:0,windowWidth:794,
-        onclone:clonedDocument=>{
-          const content=clonedDocument.querySelector('#document');
-          if(content){content.style.maxWidth='none';content.style.width='210mm';content.style.minWidth='210mm';content.style.margin='0';content.style.boxSizing='border-box';content.style.padding='18mm 17mm 20mm';content.style.backgroundColor=background;content.style.webkitPrintColorAdjust='exact';content.style.printColorAdjust='exact';}
-          clonedDocument.documentElement.style.width='210mm';
-          clonedDocument.documentElement.style.backgroundColor=background;
-          clonedDocument.body.style.width='210mm';
-          clonedDocument.body.style.margin='0';
-          clonedDocument.body.style.backgroundColor=background;
-          clonedDocument.body.style.webkitPrintColorAdjust='exact';
-          clonedDocument.body.style.printColorAdjust='exact';
-        }
-      },
-      jsPDF:{unit:'mm',format:'a4',orientation:'portrait'},
-      pagebreak:{mode:['css','legacy'],avoid:['pre','table','img','svg','.mg-callout','.code-frame','h1','h2','h3']}
-    }).from($('#document')).save();
-    toast('A4 PDF 已生成');
-  } catch(error) {console.error('PDF export failed:',error);toast('PDF 生成失败：'+(error.message||'请稍后重试'));}
-  finally {folded.forEach(item=>{item.el.open=item.open;});button.disabled=false;}
+  const originalTitle=document.title;
+  const filename=state.file.name.replace(/\.(md|markdown|mdown|mkd)$/i,'');
+  folded.forEach(item=>{item.el.open=true;});
+  document.title=filename||'Markdown';
+  const restore=()=>{
+    folded.forEach(item=>{item.el.open=item.open;});
+    document.title=originalTitle;
+  };
+  window.addEventListener('afterprint',restore,{once:true});
+  window.print();
 };
 function setSidebarOpen(open) { state.sidebar=open; $('#sidebar').classList.toggle('collapsed',!open); $('#sidebar-toggle').innerHTML=icon(open?'panel-left-close':'panel-left-open',18); $('#sidebar-toggle').title=open?'隐藏目录':'显示目录'; $('#sidebar-toggle').setAttribute('aria-label',$('#sidebar-toggle').title); $('#sidebar-backdrop').classList.toggle('visible',open&&isMobile()); document.body.classList.toggle('sidebar-open',open&&isMobile()); }
 $('#sidebar-toggle').onclick=()=>setSidebarOpen(!state.sidebar);
