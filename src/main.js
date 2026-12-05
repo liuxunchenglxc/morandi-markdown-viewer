@@ -208,6 +208,7 @@ function buildToc(tokens) {
     if(!id||!text) continue;
     for(let depth=2;depth<level;depth++) counters[depth]??=1;
     counters[level]=(counters[level]||0)+1;
+    for(let depth=level+1;depth<counters.length;depth++) counters[depth]=0;
     counters.length=level+1;
     headings.push({id,text,level,number:counters.slice(2,level+1).join('.')});
   }
