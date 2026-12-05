@@ -323,14 +323,16 @@ $('#export-pdf').onclick=async()=>{
     const background=getComputedStyle(document.body).backgroundColor||'#ffffff';
     const filename=state.file.name.replace(/\.(md|markdown|mdown|mkd)$/i,'')+'.pdf';
     await html2pdf().set({
-      margin:[12,12,14,12],
+      margin:0,
       filename,
       image:{type:'jpeg',quality:0.97},
       html2canvas:{
         scale:2,useCORS:true,allowTaint:false,backgroundColor:background,logging:false,scrollY:0,
         onclone:clonedDocument=>{
           const content=clonedDocument.querySelector('#document');
-          if(content){content.style.maxWidth='none';content.style.width='100%';content.style.margin='0';content.style.padding='0';content.style.backgroundColor=background;content.style.webkitPrintColorAdjust='exact';content.style.printColorAdjust='exact';}
+          if(content){content.style.maxWidth='none';content.style.width='100%';content.style.margin='0';content.style.boxSizing='border-box';content.style.padding='18mm 17mm 20mm';content.style.backgroundColor=background;content.style.webkitPrintColorAdjust='exact';content.style.printColorAdjust='exact';}
+          clonedDocument.documentElement.style.backgroundColor=background;
+          clonedDocument.body.style.margin='0';
           clonedDocument.body.style.backgroundColor=background;
           clonedDocument.body.style.webkitPrintColorAdjust='exact';
           clonedDocument.body.style.printColorAdjust='exact';
