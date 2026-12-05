@@ -176,7 +176,8 @@ async function renderDocument() {
 function openFiles(files) {
   const list=[...files]; if(!list.length) return;
   state.files=list;
-  const mdFile=list.find(f=>/\.(md|markdown|mdown|mkd)$/i.test(f.name));
+  const markdownFiles=list.filter(f=>/\.(md|markdown|mdown|mkd)$/i.test(f.name));
+  const mdFile=markdownFiles.find(f=>/^readme\.md$/i.test(f.name))||markdownFiles[0];
   if(!mdFile) { toast('请选择 Markdown 文件'); return; }
   state.file=mdFile; renderDocument();
 }
