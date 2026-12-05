@@ -19,11 +19,13 @@ const savedTheme = (() => { try { return localStorage.getItem('morandi-reader-th
 const isMobile = () => window.matchMedia('(max-width: 760px)').matches;
 const state = { theme: savedTheme, file: null, files: [], objectUrls: new Map(), toc: [], sidebar: !isMobile(), rendering: false };
 const iconPaths = {
-  'folder-open':'<path d="m6 14 1.5-7h12L21 14"/><path d="M3 19h18l-2-8H5z"/><path d="M3 8V5h6l2 2h10v2"/>',
+  'folder-open':'<path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v1H5a2 2 0 0 0-2 2z"/><path d="M3 12a2 2 0 0 1 2-2h16l-2 8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
   moon:'<path d="M20.985 12.486A9 9 0 1 1 11.514 3.015a7 7 0 0 0 9.471 9.471"/>',
   sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/>',
   printer:'<path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v8H6z"/>',
   'file-text':'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8m-8 4h8"/>',
+  'file-plus':'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h7"/><path d="M14 2v6h6M8 13h7m-7 4h5"/><path d="M19 15v6m-3-3h6"/>',
+  'arrow-up':'<path d="m5 12 7-7 7 7M12 19V5"/>',
   'panel-left-close':'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18m8-12-3 3 3 3"/>',
   'panel-left-open':'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18m5-12 3 3-3 3"/>',
   'shield-check':'<path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11"/><path d="m9 12 2 2 4-4"/>',
@@ -34,9 +36,9 @@ const createIcons = () => {};
 
 $('#app').innerHTML = `
   <header class="topbar">
-    <a class="brand" href="./" aria-label="Morandi Markdown Viewer"><span class="brand-mark">M</span><span class="brand-name">morandi<span>reader</span></span></a>
+    <div class="topbar-leading"><button class="icon-btn compact header-sidebar-toggle" id="sidebar-toggle" title="显示/隐藏目录" aria-label="显示/隐藏目录">${icon('panel-left-close',18)}</button><a class="brand" href="./" aria-label="Morandi Markdown Viewer"><span class="brand-mark">M</span><span class="brand-name" id="brand-name">morandi reader</span></a></div>
     <div class="toolbar">
-      <button class="icon-btn" id="open-file" title="打开 Markdown" aria-label="打开 Markdown">${icon('folder-open')}</button>
+      <button class="icon-btn" id="open-file" title="打开 Markdown" aria-label="打开 Markdown">${icon('file-plus')}</button>
       <button class="icon-btn" id="theme-toggle" title="切换明暗模式" aria-label="切换明暗模式">${icon('moon')}</button>
       <span class="toolbar-divider"></span>
       <button class="icon-btn primary-icon" id="export-pdf" title="导出 PDF" aria-label="导出 PDF" disabled>${icon('printer')}</button>
@@ -55,7 +57,6 @@ $('#app').innerHTML = `
     <button class="sidebar-backdrop" id="sidebar-backdrop" type="button" aria-label="关闭目录"></button>
     <section class="reader-area">
       <div class="reader-toolbar">
-        <button class="icon-btn compact" id="sidebar-toggle" title="显示/隐藏目录" aria-label="显示/隐藏目录">${icon('panel-left-close',17)}</button>
         <div class="breadcrumb"><span>DOCUMENT</span><span class="crumb-sep">/</span><strong id="doc-name">未打开文档</strong></div>
         <div class="reader-actions"><span class="doc-status" id="doc-status">READY</span></div>
       </div>
@@ -72,6 +73,7 @@ $('#app').innerHTML = `
       <div class="reader-bottom" id="reader-bottom" hidden><span id="word-count"></span><span>MorandiGarden</span></div>
     </section>
   </main>
+  <button class="back-to-top" id="back-to-top" type="button" title="返回顶部" aria-label="返回顶部" hidden>${icon('arrow-up',19)}</button>
   <div class="toast" id="toast" role="status"></div>
 `;
 
@@ -185,20 +187,52 @@ function transformCallouts(tokens, md) {
     }
   }
 }
+function removeDuplicateTocHeading(root) {
+  const toc=root.querySelector('.md-toc');
+  if(!toc) return;
+  const normalize=value=>String(value||'').normalize('NFKC').replace(/[\u200B-\u200D\uFEFF]/g,'').replace(/[\s\u00a0]+/g,'').toLowerCase();
+  const isTocLabel=element=>{
+    const label=normalize(element.textContent);
+    return /^(?:目录)+$/.test(label)||label==='目录content'||label==='tableofcontents';
+  };
+  let previous=toc.previousElementSibling;
+  while(previous&&/^H[1-6]$/.test(previous.tagName)&&isTocLabel(previous)) {
+    const remove=previous;
+    previous=previous.previousElementSibling;
+    remove.remove();
+  }
+  const titles=[...toc.querySelectorAll('.md-toc-title')];
+  if(!titles.length) {
+    const title=document.createElement('div');
+    title.className='md-toc-title';
+    title.textContent='目录';
+    toc.prepend(title);
+  } else {
+    titles.slice(1).forEach(title=>title.remove());
+    titles[0].textContent='目录';
+  }
+}
 function buildToc(tokens) {
   const headings=[];
   const counters=[];
-  // Remove source-document TOC headings unconditionally: the reader renders its own single TOC title.
+  // Remove a TOC label only when it is immediately before the [TOC] marker.
   for(let i=0;i<tokens.length;i++) {
-    if(tokens[i].type!=='heading_open') continue;
-    const inline=tokens[i+1];
-    const text=(inline?.children||[]).map(t=>t.content||'').join('').replace(/\s+/g,' ').trim();
-    if(/^(?:目录(?:\s+content)?|table of contents)$/i.test(text)) { tokens.splice(i,3); i--; }
+    if(tokens[i].type!=='inline'||tokens[i].content.trim().toUpperCase()!=='[TOC]') continue;
+    let close=i-1;
+    while(close>=0&&tokens[close].type==='paragraph_open') close--;
+    if(tokens[close]?.type!=='heading_close') continue;
+    const open=close-2, inline=close-1;
+    if(tokens[open]?.type!=='heading_open'||tokens[inline]?.type!=='inline') continue;
+    const label=(tokens[inline].children||[]).map(t=>t.content||'').join('').normalize('NFKC').replace(/[\u200B-\u200D\uFEFF]/g,'').replace(/[\s\u00a0]+/g,'').toLowerCase();
+    if(/^(?:目录)+$/.test(label)||label==='目录content'||label==='tableofcontents') {
+      tokens.splice(open,3);
+      i-=3;
+    }
   }
   for(let i=0;i<tokens.length;i++) {
     if(tokens[i].type!=='heading_open') continue;
     const level=Number(tokens[i].tag.slice(1));
-    if(level<2) continue; // H1 is the document title, not a TOC entry.
+    if(level<2) continue;
     const inline=tokens[i+1];
     const text=(inline?.children||[]).map(t=>t.content||'').join('').trim();
     const id=tokens[i].attrGet('id');
@@ -210,7 +244,9 @@ function buildToc(tokens) {
     headings.push({id,text,level,number:counters.slice(2,level+1).join('.')});
   }
   state.toc=headings;
-  return headings.length?`<div class="md-toc"><div class="md-toc-title">目录</div><ol>${headings.map(h=>`<li class="level-${h.level}"><a href="#${encodeURIComponent(h.id)}"><span class="toc-number">${h.number}</span> ${escapeHtml(h.text)}</a></li>`).join('')}</ol></div>`:'';
+  return headings.length
+    ? '<div class="md-toc"><div class="md-toc-title">目录</div><ol>' + headings.map(h=>'<li class="level-'+h.level+'"><a href="#'+encodeURIComponent(h.id)+'"><span class="toc-number">'+h.number+'</span> '+escapeHtml(h.text)+'</a></li>').join('') + '</ol></div>'
+    : '';
 }
 async function renderCode(token) {
   const info=(token.info||'').trim(), lang=(info.split(/\s+/)[0]||'text').toLowerCase();
@@ -256,7 +292,9 @@ async function renderDocument() {
     $('#word-count').textContent=`${source.length.toLocaleString()} 字符 · ${tokens.filter(t=>t.type==='heading_open').length} 个标题`;
     $('#outline-count').textContent=String(state.toc.length);
     $('#outline').innerHTML=state.toc.length?state.toc.map(h=>`<a class="outline-link level-${h.level}" href="#${encodeURIComponent(h.id)}" title="${escapeHtml(h.text)}"><span class="outline-number">${h.number}</span><span>${escapeHtml(h.text)}</span></a>`).join(''):'<div class="outline-empty">没有检测到标题</div>';
-    $('#outline').querySelectorAll('a').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();document.getElementById(decodeURIComponent(a.hash.slice(1)))?.scrollIntoView({behavior:'smooth',block:'start'});}));
+    $('#outline').querySelectorAll('a').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();const id=decodeURIComponent(a.hash.slice(1));document.getElementById(id)?.scrollIntoView({behavior:'smooth',block:'start'});}));
+    removeDuplicateTocHeading($('#document'));
+    $('#brand-name').textContent=state.file.name;
 
   } catch(error) { console.error(error); toast('渲染失败：'+error.message); $('#doc-status').textContent='ERROR'; }
   finally { state.rendering=false; }
@@ -275,7 +313,7 @@ $('#folder-open').onclick=()=>$('#folder-input').click();
 $('#folder-input').onchange=e=>openFiles(e.target.files);
 $('#theme-toggle').onclick=()=>setTheme(state.theme==='light'?'dark':'light');
 $('#export-pdf').onclick=()=>{ if(!state.file)return; const folded=[...$('#document').querySelectorAll('details.mg-callout-details')].map(el=>({el,open:el.open})); folded.forEach(x=>x.el.open=true); window.print(); window.addEventListener('afterprint',()=>folded.forEach(x=>x.el.open=x.open),{once:true}); };
-function setSidebarOpen(open) { state.sidebar=open; $('#sidebar').classList.toggle('collapsed',!open); $('#sidebar-toggle').innerHTML=icon(open?'panel-left-close':'panel-left-open',17); $('#sidebar-backdrop').classList.toggle('visible',open&&isMobile()); document.body.classList.toggle('sidebar-open',open&&isMobile()); }
+function setSidebarOpen(open) { state.sidebar=open; $('#sidebar').classList.toggle('collapsed',!open); $('#sidebar-toggle').innerHTML=icon(open?'panel-left-close':'panel-left-open',18); $('#sidebar-toggle').title=open?'隐藏目录':'显示目录'; $('#sidebar-toggle').setAttribute('aria-label',$('#sidebar-toggle').title); $('#sidebar-backdrop').classList.toggle('visible',open&&isMobile()); document.body.classList.toggle('sidebar-open',open&&isMobile()); }
 $('#sidebar-toggle').onclick=()=>setSidebarOpen(!state.sidebar);
 $('#mobile-sidebar-close').onclick=()=>setSidebarOpen(false);
 $('#sidebar-backdrop').onclick=()=>setSidebarOpen(false);
@@ -286,6 +324,14 @@ workspace.addEventListener('dragover',e=>{e.preventDefault();$('#drop-overlay').
 workspace.addEventListener('dragleave',e=>{if(!workspace.contains(e.relatedTarget))$('#drop-overlay').classList.remove('visible');});
 workspace.addEventListener('drop',e=>{e.preventDefault();$('#drop-overlay').classList.remove('visible');openFiles(e.dataTransfer.files);});
 document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='o'){e.preventDefault();$('#file-input').click();} if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='p'&&state.file){e.preventDefault();window.print();}});
+const backToTop=$('#back-to-top');
+function updateBackToTop() {
+  const scrollTop=Math.max(window.scrollY||0,document.documentElement.scrollTop||0,$('.reader-area').scrollTop||0);
+  backToTop.hidden=scrollTop<420;
+}
+window.addEventListener('scroll',updateBackToTop,{passive:true});
+$('.reader-area').addEventListener('scroll',updateBackToTop,{passive:true});
+backToTop.onclick=()=>window.scrollTo({top:0,behavior:'smooth'});
 window.addEventListener('beforeunload',()=>state.objectUrls.forEach(URL.revokeObjectURL));
 setTheme(state.theme);
 restoreSession();
