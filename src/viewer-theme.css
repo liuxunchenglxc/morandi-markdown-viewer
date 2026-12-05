@@ -25,3 +25,4 @@ body.vscode-light { background:#FBFDFB; }
   .document { display:block!important; }
   @page { size:A4; margin:18mm 17mm 20mm; }
 }
+.markdown-body .md-toc ol { list-style:none; padding-left:0; }
