@@ -188,14 +188,14 @@ function transformCallouts(tokens, md) {
 function buildToc(tokens) {
   const headings=[];
   const counters=[];
-  const hasTocMarker=tokens.some(token=>token.type==='inline'&&/^\\[TOC\\]$/i.test(token.content.trim()));
+  const hasTocMarker=tokens.some(token=>token.type==='inline'&&/^\[TOC\]$/i.test(token.content.trim()));
   // Remove exporter-generated TOC headings before inserting the generated title.
   if(hasTocMarker) {
     for(let i=0;i<tokens.length;i++) {
       if(tokens[i].type!=='heading_open') continue;
       const inline=tokens[i+1];
-      const text=(inline?.children||[]).map(t=>t.content||'').join('').replace(/\\s+/g,' ').trim();
-      if(/^(?:目录(?:\\s+content)?|table of contents)$/i.test(text)) { tokens.splice(i,3); i--; }
+      const text=(inline?.children||[]).map(t=>t.content||'').join('').replace(/\s+/g,' ').trim();
+      if(/^(?:目录(?:\s+content)?|table of contents)$/i.test(text)) { tokens.splice(i,3); i--; }
     }
   }
   for(let i=0;i<tokens.length;i++) {
