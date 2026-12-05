@@ -190,7 +190,7 @@ function buildToc(tokens) {
     if(id&&text&&!/^目录$|^table of contents$/i.test(text)) { const level=Number(tokens[i].tag.slice(1)); if(previousLevel===0){ counters[1]=1; for(let d=2;d<=level;d++) counters[d]=1; } else { for(let d=previousLevel+1;d<level;d++) counters[d]=1; counters[level]=(counters[level]||0)+1; } counters.length=level+1; previousLevel=level; headings.push({id,text,level,number:counters.slice(1,level+1).join('.')}); }
   }
   state.toc=headings;
-  return headings.length?`<div class="md-toc"><div class="md-toc-title">目录</div><ol>${headings.map(h=>`<li class="level-${h.level}"><a href="#${encodeURIComponent(h.id)}">${escapeHtml(h.text)}</a></li>`).join('')}</ol></div>`:'';
+  return headings.length?`<div class="md-toc"><div class="md-toc-title">目录</div><ol>${headings.map(h=>`<li class="level-${h.level}"><a href="#${encodeURIComponent(h.id)}"><span class="toc-number">${h.number}</span> ${escapeHtml(h.text)}</a></li>`).join('')}</ol></div>`:'';
 }
 async function renderCode(token) {
   const info=(token.info||'').trim(), lang=(info.split(/\s+/)[0]||'text').toLowerCase();
