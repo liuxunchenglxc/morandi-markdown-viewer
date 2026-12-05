@@ -4,7 +4,7 @@ body.vscode-body .markdown-body { box-sizing:border-box; max-width:980px; margin
 body.vscode-dark { background:#171717; }
 body.vscode-light { background:#FBFDFB; }
 .markdown-body .md-toc { margin:1.5rem 0 2rem; }
-.markdown-body .md-toc-title { text-align:center; font-size:1.35rem; font-weight:700; margin-bottom:.65rem; color:var(--mg-h1); }
+.markdown-body .md-toc::before { content:"目录"; display:block; text-align:center; font-size:1.35rem; font-weight:700; margin-bottom:.65rem; color:var(--mg-h1); }
 .markdown-body .md-toc ol { margin:0; padding-left:1.35rem; }
 .markdown-body .md-toc li { margin:.2rem 0; }
 .markdown-body .md-toc .level-2 { margin-left:1rem; }
