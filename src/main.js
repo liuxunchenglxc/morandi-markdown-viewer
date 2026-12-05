@@ -36,7 +36,7 @@ const createIcons = () => {};
 
 $('#app').innerHTML = `
   <header class="topbar">
-    <div class="topbar-leading"><button class="icon-btn compact header-sidebar-toggle" id="sidebar-toggle" title="显示/隐藏目录" aria-label="显示/隐藏目录">${icon('panel-left-close',18)}</button><a class="brand" href="./" aria-label="Morandi Markdown Viewer"><span class="brand-mark" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect x="4" y="4" width="56" height="56" rx="16" fill="#506956"/><path d="M18 17h19l10 10v20H18z" fill="#FBFDFB"/><path d="M37 17v11h10M25 36h15M25 42h15" fill="none" stroke="#7A5F52" stroke-width="3" stroke-linecap="round"/></svg></span><span class="brand-name" id="brand-name">morandi reader</span></a></div>
+    <div class="topbar-leading"><button class="icon-btn compact header-sidebar-toggle" id="sidebar-toggle" title="显示/隐藏目录" aria-label="显示/隐藏目录">${icon('panel-left-close',18)}</button><a class="brand" href="./" aria-label="莫兰迪阅读器"><span class="brand-mark" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect x="4" y="4" width="56" height="56" rx="16" fill="#506956"/><path d="M18 17h19l10 10v20H18z" fill="#FBFDFB"/><path d="M37 17v11h10M25 36h15M25 42h15" fill="none" stroke="#7A5F52" stroke-width="3" stroke-linecap="round"/></svg></span><span class="brand-name" id="brand-name">莫兰迪阅读器</span></a></div>
     <div class="toolbar">
       <button class="icon-btn" id="open-file" title="打开 Markdown" aria-label="打开 Markdown">${icon('file-plus')}</button>
       <button class="icon-btn" id="theme-toggle" title="切换明暗模式" aria-label="切换明暗模式">${icon('moon')}</button>
@@ -48,9 +48,9 @@ $('#app').innerHTML = `
   <input id="folder-input" type="file" webkitdirectory multiple hidden />
   <main class="workspace">
     <aside class="sidebar" id="sidebar">
-      <div class="sidebar-head"><span class="eyebrow">LIBRARY</span><div class="sidebar-head-actions"><button class="subtle-btn" id="folder-open" title="打开文件夹" aria-label="打开文件夹">${icon('folder-open',16)}</button></div></div>
+      <div class="sidebar-head"><span class="eyebrow">文件</span><div class="sidebar-head-actions"><button class="subtle-btn" id="folder-open" title="打开文件夹" aria-label="打开文件夹">${icon('folder-open',16)}</button></div></div>
       <div class="file-card empty" id="file-card"><div class="file-icon">${icon('file-text',20)}</div><div class="file-meta"><strong>尚未打开文件</strong><span>选择本地 Markdown</span></div></div>
-      <div class="outline-head"><span class="eyebrow">CONTENTS</span><span class="outline-count" id="outline-count">0</span></div>
+      <div class="outline-head"><span class="eyebrow">文档目录</span><span class="outline-count" id="outline-count">0</span></div>
       <nav class="outline" id="outline"><div class="outline-empty">文档标题将显示在这里</div></nav>
       <div class="sidebar-foot"><span class="privacy-dot"></span><span>本地处理 · 不上传文件</span></div>
     </aside>
@@ -59,14 +59,14 @@ $('#app').innerHTML = `
       <div class="drop-overlay" id="drop-overlay"><div class="drop-card">${icon('upload',30)}<strong>放开以打开 Markdown</strong><span>文件在本地浏览器中读取</span></div></div>
       <div class="welcome" id="welcome">
         <div class="welcome-art"><div class="paper paper-back"></div><div class="paper paper-front"><span class="paper-line wide"></span><span class="paper-line"></span><span class="paper-line short"></span><span class="paper-heading"></span><span class="paper-line wide"></span><span class="paper-line"></span></div><span class="spark spark-one">✳</span><span class="spark spark-two">✦</span></div>
-        <span class="eyebrow welcome-kicker">A QUIET PLACE FOR WORDS</span>
+        <span class="eyebrow welcome-kicker">静心阅读 · 安放文字</span>
         <h1>让 Markdown，<em>安静地呈现。</em></h1>
         <p>打开本地文档，专注阅读。需要时，一键导出 PDF。</p>
         <button class="open-cta" id="welcome-open">${icon('folder-open',17)}<span>打开 Markdown 文件</span></button>
         <div class="welcome-note">${icon('shield-check',14)}<span>所有内容仅在当前浏览器中处理</span></div>
       </div>
       <article class="document markdown-body" id="document" hidden></article>
-      <div class="reader-bottom" id="reader-bottom" hidden><span id="word-count"></span><span>MorandiGarden</span></div>
+      <div class="reader-bottom" id="reader-bottom" hidden><span id="word-count"></span><span>莫兰迪花园</span></div>
     </section>
   </main>
   <button class="back-to-top" id="back-to-top" type="button" title="返回顶部" aria-label="返回顶部" hidden>${icon('arrow-up',19)}</button>
