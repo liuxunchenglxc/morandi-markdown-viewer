@@ -28,18 +28,27 @@ npm run build
 npm run preview
 ```
 
-构建产物位于 `dist/`，可直接部署到 Cloudflare Pages 或 GitHub Pages。
+构建产物位于 `dist/`。
 
-### Cloudflare Pages
+### Cloudflare Pages（GitHub Actions Direct Upload）
 
-- Framework preset: **Vite**
-- Build command: `npm run build`
-- Build output directory: `dist`
-- Node version: 22
+仓库包含 `.github/workflows/cloudflare-pages.yml`。该工作流会在推送到 `main` 后自动安装依赖、构建 `dist/`，并通过 Wrangler Direct Upload 发布到 Cloudflare Pages。它不使用 Cloudflare Pages 的 Git 集成，因此不依赖 Cloudflare 克隆 Git 仓库，适用于 Git SHA-256 对象格式仓库。
+
+首次配置：
+
+1. 在 Cloudflare Pages 中创建一个 **Direct Upload** 项目，并记下项目名称。初始化项目时如果页面要求先上传文件，可以先上传一个临时的 `index.html`；首次 Actions 部署会用真正的构建产物完整替换该临时内容。
+2. 在 Cloudflare 创建 API Token，权限至少包含目标账户的 **Cloudflare Pages: Edit**。
+3. 在 GitHub 仓库 Settings → Secrets and variables → Actions 中添加：
+   - Repository secret `CLOUDFLARE_API_TOKEN`：Cloudflare API Token。
+   - Repository secret `CLOUDFLARE_ACCOUNT_ID`：Cloudflare Account ID。
+   - Repository variable `CLOUDFLARE_PAGES_PROJECT_NAME`：上一步创建的 Pages 项目名称。
+4. 将部署工作流合并到 `main`。之后每次推送到 `main` 都会自动部署；也可以在 Actions 页面手动运行 **Deploy to Cloudflare Pages**。
+
+`main` 分支会作为生产部署分支。部署完成后，Cloudflare Actions 日志会显示站点地址。
 
 ### GitHub Pages
 
-仓库包含 GitHub Actions Pages 部署工作流。将仓库 Settings → Pages → Build and deployment → Source 设置为 **GitHub Actions**，之后推送到 main 即自动构建并发布。
+仓库同时包含 GitHub Actions Pages 部署工作流。将仓库 Settings → Pages → Build and deployment → Source 设置为 **GitHub Actions**，之后推送到 main 即自动构建并发布。
 
 ## 使用
 
