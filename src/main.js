@@ -76,7 +76,7 @@ $('#app').innerHTML = `
 if (!state.sidebar) { $('#sidebar').classList.add('collapsed'); $('#sidebar-toggle').innerHTML = icon('panel-left-open', 17); }
 const DB_NAME = 'morandi-markdown-viewer', DB_STORE = 'sessions', LIBRARY_KEY = 'document-library', LEGACY_KEY = 'last-session';
 function openSessionDb() { return new Promise((resolve, reject) => { const req = indexedDB.open(DB_NAME, 1); req.onupgradeneeded = () => { if (!req.result.objectStoreNames.contains(DB_STORE)) req.result.createObjectStore(DB_STORE); }; req.onsuccess = () => resolve(req.result); req.onerror = () => reject(req.error); }); }
-const isMarkdownFile = file => /\\.(md|markdown|mdown|mkd)$/i.test(file.name);
+const isMarkdownFile = file => /\.(md|markdown|mdown|mkd)$/i.test(file.name);
 const filePath = file => file.webkitRelativePath || file.name;
 const fileKey = file => filePath(file);
 function readLibraryRecord(db) {
@@ -367,6 +367,7 @@ async function renderDocument() {
     $('#document').querySelectorAll('a[href^="http"]').forEach(a=>{a.target='_blank';a.rel='noopener noreferrer';});
     mermaid.initialize({startOnLoad:false,securityLevel:'strict',theme:state.theme==='dark'?'dark':'neutral',fontFamily:'inherit',flowchart:{htmlLabels:true,curve:'basis'}});
     await mermaid.run({nodes:$('#document').querySelectorAll('.mermaid')});
+    if(renderId!==state.renderVersion) return;
     $('#welcome').hidden=true; $('#document').hidden=false; $('#reader-bottom').hidden=false;
     $('#export-pdf').disabled=false;
     renderLibrary();
