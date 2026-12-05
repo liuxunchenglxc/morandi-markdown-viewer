@@ -92,7 +92,12 @@ function readLibraryRecord(db) {
     req.onerror=()=>reject(req.error);
   });
 }
-async function persistLibrary() {
+let libraryWriteQueue=Promise.resolve();
+function persistLibrary() {
+  libraryWriteQueue=libraryWriteQueue.then(writeLibrarySnapshot,writeLibrarySnapshot);
+  return libraryWriteQueue;
+}
+async function writeLibrarySnapshot() {
   let db;
   try {
     db=await openSessionDb();
