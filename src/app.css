@@ -88,3 +88,7 @@
 .back-to-top:hover{background:#405745;}
 :root[data-theme=dark] .back-to-top{background:#506956;color:#fff;border-color:transparent;}
 :root[data-theme=dark] .back-to-top:hover{background:#405745;}
+
+/* Keep TOC numbering in a muted violet palette. */
+.toc-number{color:#796b91;}
+:root[data-theme=dark] .toc-number{color:#b7a8d0;}
