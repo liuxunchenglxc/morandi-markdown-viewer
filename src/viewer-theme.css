@@ -38,3 +38,17 @@ body.vscode-light { background:#FBFDFB; }
 .markdown-body{font-family:"Alibaba PuHuiTi 3.0","Noto Sans SC",system-ui,sans-serif;font-synthesis:none}
 .markdown-body pre,.markdown-body code,.markdown-body kbd,.markdown-body samp{font-family:"JetBrains Mono",ui-monospace,monospace}
 .markdown-body strong,.markdown-body b{font-weight:700}
+
+/* Consistent A4 PDF output with preserved document colors. */
+@media print {
+  @page { size:A4 portrait; margin:0; }
+  html,body { width:210mm!important; min-width:210mm!important; margin:0!important; padding:0!important; background:var(--mg-bg)!important; -webkit-print-color-adjust:exact!important; print-color-adjust:exact!important; }
+  body.vscode-body { min-height:0!important; background:var(--mg-bg)!important; color:var(--mg-text)!important; }
+  body.vscode-body .markdown-body { width:100%!important; max-width:none!important; min-height:0!important; margin:0!important; padding:18mm 17mm 20mm!important; background:var(--mg-bg)!important; color:inherit!important; box-shadow:none!important; -webkit-print-color-adjust:exact!important; print-color-adjust:exact!important; }
+  .topbar,.sidebar,.reader-toolbar,.reader-bottom,.welcome,.toast,.back-to-top,.drop-overlay { display:none!important; }
+  .workspace,.reader-area { display:block!important; width:100%!important; min-height:0!important; height:auto!important; margin:0!important; padding:0!important; overflow:visible!important; background:var(--mg-bg)!important; }
+  .document { display:block!important; width:100%!important; max-width:none!important; min-height:0!important; margin:0!important; background:var(--mg-bg)!important; }
+  .markdown-body *, .markdown-body *::before, .markdown-body *::after { -webkit-print-color-adjust:exact!important; print-color-adjust:exact!important; }
+  pre,table,img,svg,.code-frame,.mg-callout { break-inside:avoid; page-break-inside:avoid; }
+  h1,h2,h3,h4 { break-after:avoid-page; page-break-after:avoid; }
+}
