@@ -71,7 +71,7 @@ function setTheme(theme) {
   $('#theme-toggle').title=theme==='light'?'切换到暗色':'切换到浅色';
   document.querySelector('meta[name="theme-color"]').content=theme==='light'?'#FBFDFB':'#171717';
   const link=document.getElementById('markdown-theme');
-  if(link) link.href=theme==='light'?'/themes/morandi-vscode.css':'/themes/morandi-dark-vscode.css';
+  if(link) link.href=import.meta.env.BASE_URL+(theme==='light'?'themes/morandi-vscode.css':'themes/morandi-dark-vscode.css');
   if(state.file) renderDocument();
 }
 const themeLink=document.createElement('link'); themeLink.id='markdown-theme'; themeLink.rel='stylesheet'; themeLink.href='/themes/morandi-vscode.css'; document.head.append(themeLink);
@@ -95,7 +95,7 @@ function makeMarkdown() {
 }
 const aliases={summary:'abstract',tldr:'abstract',hint:'tip',important:'tip',check:'success',done:'success',help:'question',faq:'question',caution:'warning',attention:'warning',fail:'failure',missing:'failure',error:'danger',cite:'quote'};
 const calloutTitles={note:'说明',abstract:'摘要',info:'信息',todo:'待办',tip:'提示',success:'成功',question:'问题',warning:'警告',failure:'失败',danger:'危险',bug:'缺陷',example:'示例',quote:'引用',highlight:'重点'};
-function transformCallouts(tokens) {
+function transformCallouts(tokens, md) {
   for(let i=0;i<tokens.length;i++) {
     if(tokens[i].type!=='blockquote_open') continue;
     const close=tokens.findIndex((t,j)=>j>i&&t.type==='blockquote_close'); if(close<0) continue;
@@ -108,7 +108,7 @@ function transformCallouts(tokens) {
     tokens[i].attrSet('data-callout-title',title); tokens[i].attrSet('data-callout-icon',iconMap[type]||'ⓘ');
     tokens[i].attrSet('data-callout-type',raw);
     const rest=inline.content.slice(first.length).replace(/^\s*\n?/,'');
-    if(rest) { inline.content=rest; inline.children=[]; }
+    if(rest) { inline.content=rest; const parsed=md.parseInline(rest,{}).find(t=>t.type==='inline'); inline.children=parsed?.children||[]; }
     else {
       const p=tokens.findIndex((t,j)=>j>i&&j<close&&t.type==='paragraph_open');
       if(p>=0) tokens.splice(p,3);
@@ -152,7 +152,7 @@ async function renderDocument() {
   state.rendering=true; $('#doc-status').textContent='RENDERING';
   try {
     const source=await state.file.text(), fm=parseFrontmatter(source), md=makeMarkdown(), tokens=md.parse(fm.markdown,{});
-    transformCallouts(tokens);
+    transformCallouts(tokens,md);
     const toc=buildToc(tokens);
     for(const token of tokens) if(token.type==='fence') { token.type='html_block'; token.content=await renderCode(token); token.tag=''; token.nesting=0; token.block=true; token.children=null; }
     const body=md.renderer.render(tokens,md.options,{});
