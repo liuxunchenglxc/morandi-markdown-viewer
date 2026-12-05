@@ -186,7 +186,7 @@ function transformCallouts(tokens, md) {
 function removeDuplicateTocHeading(root) {
   const toc=root.querySelector('.md-toc');
   if(!toc) return;
-  const normalize=value=>String(value||'').normalize('NFKC').replace(/[\\u200B-\\u200D\\uFEFF]/g,'').replace(/[\\s\\u00a0]+/g,'').toLowerCase();
+  const normalize=value=>String(value||'').normalize('NFKC').replace(/[\u200B-\u200D\uFEFF]/g,'').replace(/[\s\u00a0]+/g,'').toLowerCase();
   const isTocLabel=element=>{
     if(!element||!/^H[1-6]$/.test(element.tagName)) return false;
     const label=normalize(element.textContent);
@@ -196,9 +196,11 @@ function removeDuplicateTocHeading(root) {
   while(cursor) {
     if(isTocLabel(cursor)) {const previous=cursor.previousElementSibling;cursor.remove();cursor=previous;continue;}
     const text=normalize(cursor.textContent);
+    const nestedHeading=[...cursor.querySelectorAll('h1,h2,h3,h4,h5,h6')].find(isTocLabel);
+    const headingOnlyWrapper=nestedHeading&&text===normalize(nestedHeading.textContent);
     const emptyWrapper=!text&&!cursor.querySelector('img,svg,video,table,pre,code');
     const anchorOnly=cursor.matches('p,div')&&!text&&cursor.querySelector('a');
-    if(emptyWrapper||anchorOnly) {const previous=cursor.previousElementSibling;cursor.remove();cursor=previous;continue;}
+    if(headingOnlyWrapper||emptyWrapper||anchorOnly) {const previous=cursor.previousElementSibling;cursor.remove();cursor=previous;continue;}
     break;
   }
   const titles=[...toc.querySelectorAll('.md-toc-title')];
@@ -206,6 +208,7 @@ function removeDuplicateTocHeading(root) {
   if(titles.length) titles[0].textContent='目录';
   else {const title=document.createElement('div');title.className='md-toc-title';title.textContent='目录';toc.prepend(title);}
   toc.querySelectorAll('h1,h2,h3,h4,h5,h6').forEach(heading=>{if(isTocLabel(heading))heading.remove();});
+  [...toc.children].forEach(child=>{if(child.classList.contains('md-toc-title'))return;if(normalize(child.textContent)==='目录')child.remove();});
 }
 function buildToc(tokens) {
   const headings=[];
