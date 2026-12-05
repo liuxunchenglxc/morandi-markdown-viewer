@@ -36,7 +36,7 @@ const createIcons = () => {};
 
 $('#app').innerHTML = `
   <header class="topbar">
-    <div class="topbar-leading"><button class="icon-btn compact header-sidebar-toggle" id="sidebar-toggle" title="显示/隐藏目录" aria-label="显示/隐藏目录">${icon('panel-left-close',18)}</button><a class="brand" href="./" aria-label="Morandi Markdown Viewer"><span class="brand-mark">M</span><span class="brand-name" id="brand-name">morandi reader</span></a></div>
+    <div class="topbar-leading"><button class="icon-btn compact header-sidebar-toggle" id="sidebar-toggle" title="显示/隐藏目录" aria-label="显示/隐藏目录">${icon('panel-left-close',18)}</button><a class="brand" href="./" aria-label="Morandi Markdown Viewer"><span class="brand-mark" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect x="4" y="4" width="56" height="56" rx="16" fill="#506956"/><path d="M18 17h19l10 10v20H18z" fill="#FBFDFB"/><path d="M37 17v11h10M25 36h15M25 42h15" fill="none" stroke="#7A5F52" stroke-width="3" stroke-linecap="round"/></svg></span><span class="brand-name" id="brand-name">morandi reader</span></a></div>
     <div class="toolbar">
       <button class="icon-btn" id="open-file" title="打开 Markdown" aria-label="打开 Markdown">${icon('file-plus')}</button>
       <button class="icon-btn" id="theme-toggle" title="切换明暗模式" aria-label="切换明暗模式">${icon('moon')}</button>
@@ -48,7 +48,7 @@ $('#app').innerHTML = `
   <input id="folder-input" type="file" webkitdirectory multiple hidden />
   <main class="workspace">
     <aside class="sidebar" id="sidebar">
-      <div class="sidebar-head"><span class="eyebrow">LIBRARY</span><div class="sidebar-head-actions"><button class="subtle-btn" id="folder-open" title="打开文件夹" aria-label="打开文件夹">${icon('folder-open',16)}</button><button class="mobile-sidebar-close" id="mobile-sidebar-close" title="收起侧边栏" aria-label="收起侧边栏">${icon('panel-left-close',18)}<span>收起目录</span></button></div></div>
+      <div class="sidebar-head"><span class="eyebrow">LIBRARY</span><div class="sidebar-head-actions"><button class="subtle-btn" id="folder-open" title="打开文件夹" aria-label="打开文件夹">${icon('folder-open',16)}</button></div></div>
       <div class="file-card empty" id="file-card"><div class="file-icon">${icon('file-text',20)}</div><div class="file-meta"><strong>尚未打开文件</strong><span>选择本地 Markdown</span></div></div>
       <div class="outline-head"><span class="eyebrow">CONTENTS</span><span class="outline-count" id="outline-count">0</span></div>
       <nav class="outline" id="outline"><div class="outline-empty">文档标题将显示在这里</div></nav>
@@ -56,10 +56,6 @@ $('#app').innerHTML = `
     </aside>
     <button class="sidebar-backdrop" id="sidebar-backdrop" type="button" aria-label="关闭目录"></button>
     <section class="reader-area">
-      <div class="reader-toolbar">
-        <div class="breadcrumb"><span>DOCUMENT</span><span class="crumb-sep">/</span><strong id="doc-name">未打开文档</strong></div>
-        <div class="reader-actions"><span class="doc-status" id="doc-status">READY</span></div>
-      </div>
       <div class="drop-overlay" id="drop-overlay"><div class="drop-card">${icon('upload',30)}<strong>放开以打开 Markdown</strong><span>文件在本地浏览器中读取</span></div></div>
       <div class="welcome" id="welcome">
         <div class="welcome-art"><div class="paper paper-back"></div><div class="paper paper-front"><span class="paper-line wide"></span><span class="paper-line"></span><span class="paper-line short"></span><span class="paper-heading"></span><span class="paper-line wide"></span><span class="paper-line"></span></div><span class="spark spark-one">✳</span><span class="spark spark-two">✦</span></div>
@@ -192,25 +188,27 @@ function removeDuplicateTocHeading(root) {
   if(!toc) return;
   const normalize=value=>String(value||'').normalize('NFKC').replace(/[\u200B-\u200D\uFEFF]/g,'').replace(/[\s\u00a0]+/g,'').toLowerCase();
   const isTocLabel=element=>{
+    if(!element||!element.matches('h1,h2,h3,h4,h5,h6,p,div')) return false;
     const label=normalize(element.textContent);
     return /^(?:目录)+$/.test(label)||label==='目录content'||label==='tableofcontents';
   };
-  let previous=toc.previousElementSibling;
-  while(previous&&/^H[1-6]$/.test(previous.tagName)&&isTocLabel(previous)) {
-    const remove=previous;
-    previous=previous.previousElementSibling;
-    remove.remove();
+  let cursor=toc.previousElementSibling;
+  while(cursor) {
+    if(isTocLabel(cursor)) {const previous=cursor.previousElementSibling;cursor.remove();cursor=previous;continue;}
+    const text=normalize(cursor.textContent);
+    const nestedHeading=[...cursor.querySelectorAll('h1,h2,h3,h4,h5,h6')].find(isTocLabel);
+    const headingOnlyWrapper=nestedHeading&&text===normalize(nestedHeading.textContent);
+    const emptyWrapper=!text&&!cursor.querySelector('img,svg,video,table,pre,code');
+    const anchorOnly=cursor.matches('p,div')&&!text&&cursor.querySelector('a');
+    if(headingOnlyWrapper||emptyWrapper||anchorOnly) {const previous=cursor.previousElementSibling;cursor.remove();cursor=previous;continue;}
+    break;
   }
   const titles=[...toc.querySelectorAll('.md-toc-title')];
-  if(!titles.length) {
-    const title=document.createElement('div');
-    title.className='md-toc-title';
-    title.textContent='目录';
-    toc.prepend(title);
-  } else {
-    titles.slice(1).forEach(title=>title.remove());
-    titles[0].textContent='目录';
-  }
+  titles.slice(1).forEach(title=>title.remove());
+  if(titles.length) titles[0].textContent='目录';
+  else {const title=document.createElement('div');title.className='md-toc-title';title.textContent='目录';toc.prepend(title);}
+  toc.querySelectorAll('h1,h2,h3,h4,h5,h6').forEach(heading=>{if(isTocLabel(heading))heading.remove();});
+  [...toc.children].forEach(child=>{if(child.classList.contains('md-toc-title'))return;if(normalize(child.textContent)==='目录')child.remove();});
 }
 function buildToc(tokens) {
   const headings=[];
@@ -273,7 +271,7 @@ function resolveLocalImages(root) {
 function objectUrl(file) { if(!state.objectUrls.has(file)) state.objectUrls.set(file,URL.createObjectURL(file)); return state.objectUrls.get(file); }
 async function renderDocument() {
   if(!state.file||state.rendering) return;
-  state.rendering=true; $('#doc-status').textContent='RENDERING';
+  state.rendering=true;
   try {
     const source=await state.file.text(), fm=parseFrontmatter(source), md=makeMarkdown(), tokens=md.parse(fm.markdown,{});
     transformCallouts(tokens,md);
@@ -287,7 +285,7 @@ async function renderDocument() {
     mermaid.initialize({startOnLoad:false,securityLevel:'strict',theme:state.theme==='dark'?'dark':'neutral',fontFamily:'inherit',flowchart:{htmlLabels:true,curve:'basis'}});
     await mermaid.run({nodes:$('#document').querySelectorAll('.mermaid')});
     $('#welcome').hidden=true; $('#document').hidden=false; $('#reader-bottom').hidden=false;
-    $('#export-pdf').disabled=false; $('#doc-name').textContent=state.file.name; $('#doc-status').textContent='RENDERED';
+    $('#export-pdf').disabled=false;
     $('#file-card').classList.remove('empty'); $('#file-card').innerHTML=`<div class="file-icon">${icon('file-text',20)}</div><div class="file-meta"><strong>${escapeHtml(state.file.name)}</strong><span>${(source.length).toLocaleString()} 字符</span></div>`;
     $('#word-count').textContent=`${source.length.toLocaleString()} 字符 · ${tokens.filter(t=>t.type==='heading_open').length} 个标题`;
     $('#outline-count').textContent=String(state.toc.length);
@@ -296,7 +294,7 @@ async function renderDocument() {
     removeDuplicateTocHeading($('#document'));
     $('#brand-name').textContent=state.file.name;
 
-  } catch(error) { console.error(error); toast('渲染失败：'+error.message); $('#doc-status').textContent='ERROR'; }
+  } catch(error) { console.error(error); toast('渲染失败：'+error.message); }
   finally { state.rendering=false; }
 }
 function openFiles(files) {
@@ -312,10 +310,45 @@ $('#file-input').onchange=e=>openFiles(e.target.files);
 $('#folder-open').onclick=()=>$('#folder-input').click();
 $('#folder-input').onchange=e=>openFiles(e.target.files);
 $('#theme-toggle').onclick=()=>setTheme(state.theme==='light'?'dark':'light');
-$('#export-pdf').onclick=()=>{ if(!state.file)return; const folded=[...$('#document').querySelectorAll('details.mg-callout-details')].map(el=>({el,open:el.open})); folded.forEach(x=>x.el.open=true); window.print(); window.addEventListener('afterprint',()=>folded.forEach(x=>x.el.open=x.open),{once:true}); };
+$('#export-pdf').onclick=async()=>{
+  if(!state.file||$('#export-pdf').disabled) return;
+  const button=$('#export-pdf');
+  const folded=[...$('#document').querySelectorAll('details.mg-callout-details')].map(el=>({el,open:el.open}));
+  button.disabled=true;
+  toast('正在生成 A4 PDF…');
+  try {
+    folded.forEach(item=>{item.el.open=true;});
+    const module=await import('html2pdf.js');
+    const html2pdf=module.default||module;
+    const background=getComputedStyle(document.body).backgroundColor||'#ffffff';
+    const filename=state.file.name.replace(/\.(md|markdown|mdown|mkd)$/i,'')+'.pdf';
+    await html2pdf().set({
+      margin:0,
+      filename,
+      image:{type:'jpeg',quality:0.97},
+      html2canvas:{
+        scale:2,useCORS:true,allowTaint:false,backgroundColor:background,logging:false,scrollY:0,windowWidth:794,
+        onclone:clonedDocument=>{
+          const content=clonedDocument.querySelector('#document');
+          if(content){content.style.maxWidth='none';content.style.width='210mm';content.style.minWidth='210mm';content.style.margin='0';content.style.boxSizing='border-box';content.style.padding='18mm 17mm 20mm';content.style.backgroundColor=background;content.style.webkitPrintColorAdjust='exact';content.style.printColorAdjust='exact';}
+          clonedDocument.documentElement.style.width='210mm';
+          clonedDocument.documentElement.style.backgroundColor=background;
+          clonedDocument.body.style.width='210mm';
+          clonedDocument.body.style.margin='0';
+          clonedDocument.body.style.backgroundColor=background;
+          clonedDocument.body.style.webkitPrintColorAdjust='exact';
+          clonedDocument.body.style.printColorAdjust='exact';
+        }
+      },
+      jsPDF:{unit:'mm',format:'a4',orientation:'portrait'},
+      pagebreak:{mode:['css','legacy'],avoid:['pre','table','img','svg','.mg-callout','.code-frame','h1','h2','h3']}
+    }).from($('#document')).save();
+    toast('A4 PDF 已生成');
+  } catch(error) {console.error('PDF export failed:',error);toast('PDF 生成失败：'+(error.message||'请稍后重试'));}
+  finally {folded.forEach(item=>{item.el.open=item.open;});button.disabled=false;}
+};
 function setSidebarOpen(open) { state.sidebar=open; $('#sidebar').classList.toggle('collapsed',!open); $('#sidebar-toggle').innerHTML=icon(open?'panel-left-close':'panel-left-open',18); $('#sidebar-toggle').title=open?'隐藏目录':'显示目录'; $('#sidebar-toggle').setAttribute('aria-label',$('#sidebar-toggle').title); $('#sidebar-backdrop').classList.toggle('visible',open&&isMobile()); document.body.classList.toggle('sidebar-open',open&&isMobile()); }
 $('#sidebar-toggle').onclick=()=>setSidebarOpen(!state.sidebar);
-$('#mobile-sidebar-close').onclick=()=>setSidebarOpen(false);
 $('#sidebar-backdrop').onclick=()=>setSidebarOpen(false);
 $('#outline').addEventListener('click',e=>{ if(e.target.closest('a')&&isMobile()) setSidebarOpen(false); });
 document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&state.sidebar&&isMobile()) setSidebarOpen(false); });
@@ -323,7 +356,7 @@ const workspace=$('.reader-area');
 workspace.addEventListener('dragover',e=>{e.preventDefault();$('#drop-overlay').classList.add('visible');});
 workspace.addEventListener('dragleave',e=>{if(!workspace.contains(e.relatedTarget))$('#drop-overlay').classList.remove('visible');});
 workspace.addEventListener('drop',e=>{e.preventDefault();$('#drop-overlay').classList.remove('visible');openFiles(e.dataTransfer.files);});
-document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='o'){e.preventDefault();$('#file-input').click();} if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='p'&&state.file){e.preventDefault();window.print();}});
+document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='o'){e.preventDefault();$('#file-input').click();} if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='p'&&state.file){e.preventDefault();$('#export-pdf').click();}});
 const backToTop=$('#back-to-top');
 function updateBackToTop() {
   const scrollTop=Math.max(window.scrollY||0,document.documentElement.scrollTop||0,$('.reader-area').scrollTop||0);
