@@ -17,7 +17,7 @@ import { transformerNotationDiff, transformerNotationHighlight, transformerNotat
 const $ = (selector) => document.querySelector(selector);
 const savedTheme = (() => { try { return localStorage.getItem('morandi-reader-theme') === 'dark' ? 'dark' : 'light'; } catch { return 'light'; } })();
 const isMobile = () => window.matchMedia('(max-width: 760px)').matches;
-const state = { theme: savedTheme, file: null, files: [], objectUrls: new Map(), toc: [], sidebar: !isMobile(), rendering: false };
+const state = { theme: savedTheme, file: null, files: [], objectUrls: new Map(), toc: [], sidebar: !isMobile(), renderVersion: 0 };
 const iconPaths = {
   'folder-open':'<path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v1H5a2 2 0 0 0-2 2z"/><path d="M3 12a2 2 0 0 1 2-2h16l-2 8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
   moon:'<path d="M20.985 12.486A9 9 0 1 1 11.514 3.015a7 7 0 0 0 9.471 9.471"/>',
@@ -48,8 +48,8 @@ $('#app').innerHTML = `
   <input id="folder-input" type="file" webkitdirectory multiple hidden />
   <main class="workspace">
     <aside class="sidebar" id="sidebar">
-      <div class="sidebar-head"><span class="eyebrow">文件</span><div class="sidebar-head-actions"><button class="subtle-btn" id="folder-open" title="打开文件夹" aria-label="打开文件夹">${icon('folder-open',16)}</button></div></div>
-      <div class="file-card empty" id="file-card"><div class="file-icon">${icon('file-text',20)}</div><div class="file-meta"><strong>尚未打开文件</strong><span>选择本地 Markdown</span></div></div>
+      <div class="sidebar-head"><span class="eyebrow">文档库</span><div class="sidebar-head-actions"><button class="subtle-btn" id="folder-open" title="打开文件夹" aria-label="打开文件夹">${icon('folder-open',16)}</button></div></div>
+      <div class="library-list" id="library-list"><div class="library-empty">尚未添加文档</div></div>
       <div class="outline-head"><span class="eyebrow">文档目录</span><span class="outline-count" id="outline-count">0</span></div>
       <nav class="outline" id="outline"><div class="outline-empty">文档标题将显示在这里</div></nav>
       <div class="sidebar-foot"><span class="privacy-dot"></span><span>本地处理 · 不上传文件</span></div>
@@ -74,28 +74,109 @@ $('#app').innerHTML = `
 `;
 
 if (!state.sidebar) { $('#sidebar').classList.add('collapsed'); $('#sidebar-toggle').innerHTML = icon('panel-left-open', 17); }
-const DB_NAME = 'morandi-markdown-viewer', DB_STORE = 'sessions';
+const DB_NAME = 'morandi-markdown-viewer', DB_STORE = 'sessions', LIBRARY_KEY = 'document-library', LEGACY_KEY = 'last-session';
 function openSessionDb() { return new Promise((resolve, reject) => { const req = indexedDB.open(DB_NAME, 1); req.onupgradeneeded = () => { if (!req.result.objectStoreNames.contains(DB_STORE)) req.result.createObjectStore(DB_STORE); }; req.onsuccess = () => resolve(req.result); req.onerror = () => reject(req.error); }); }
-async function saveSession() {
-  if (!state.file || !state.files.length) return;
+const isMarkdownFile = file => /\\.(md|markdown|mdown|mkd)$/i.test(file.name);
+const filePath = file => file.webkitRelativePath || file.name;
+const fileKey = file => filePath(file);
+function readLibraryRecord(db) {
+  return new Promise((resolve,reject)=>{
+    const tx=db.transaction(DB_STORE,'readonly'), store=tx.objectStore(DB_STORE);
+    const req=store.get(LIBRARY_KEY);
+    req.onsuccess=()=>{
+      if(req.result) { resolve(req.result); return; }
+      const legacy=store.get(LEGACY_KEY);
+      legacy.onsuccess=()=>resolve(legacy.result ? {...legacy.result, migrated:true} : null);
+      legacy.onerror=()=>reject(legacy.error);
+    };
+    req.onerror=()=>reject(req.error);
+  });
+}
+async function persistLibrary() {
+  if(!state.files.length) return;
   let db;
   try {
-    db = await openSessionDb();
-    const files = await Promise.all(state.files.map(async file => ({ name:file.name, relativePath:file.webkitRelativePath || file.name, type:file.type || '', lastModified:file.lastModified || Date.now(), data:await file.arrayBuffer() })));
-    await new Promise((resolve,reject) => { const tx=db.transaction(DB_STORE,'readwrite'); tx.objectStore(DB_STORE).put({ files, selectedIndex:state.files.indexOf(state.file), savedAt:Date.now() },'last-session'); tx.oncomplete=resolve; tx.onerror=()=>reject(tx.error); tx.onabort=()=>reject(tx.error); });
-  } catch(error) { console.warn('IndexedDB save failed',error); toast('文档已打开，但浏览器暂存失败：'+(error.name==='QuotaExceededError'?'存储空间不足':'请检查浏览器存储权限')); }
-  finally { db?.close(); }
+    db=await openSessionDb();
+    const files=await Promise.all(state.files.map(async file=>({
+      name:file.name, relativePath:filePath(file), type:file.type||'',
+      lastModified:file.lastModified||Date.now(), data:await file.arrayBuffer()
+    })));
+    const selectedPath=state.file?filePath(state.file):'';
+    await new Promise((resolve,reject)=>{
+      const tx=db.transaction(DB_STORE,'readwrite'), store=tx.objectStore(DB_STORE);
+      store.put({files,selectedPath,savedAt:Date.now()},LIBRARY_KEY);
+      store.delete(LEGACY_KEY);
+      tx.oncomplete=resolve; tx.onerror=()=>reject(tx.error); tx.onabort=()=>reject(tx.error);
+    });
+  } catch(error) {
+    console.warn('IndexedDB library save failed',error);
+    toast('文档已添加，但浏览器暂存失败：'+(error.name==='QuotaExceededError'?'存储空间不足':'请检查浏览器存储权限'));
+  } finally { db?.close(); }
+}
+async function removeFromLibrary(file) {
+  const key=fileKey(file);
+  state.files=state.files.filter(item=>!isMarkdownFile(item)||fileKey(item)!==key);
+  const url=state.objectUrls.get(file);
+  if(url) { URL.revokeObjectURL(url); state.objectUrls.delete(file); }
+  const remaining=state.files.filter(isMarkdownFile);
+  if(state.file===file) {
+    state.file=remaining[0]||null;
+    if(state.file) await renderDocument();
+    else {
+      state.renderVersion++;
+      $('#document').hidden=true; $('#welcome').hidden=false; $('#reader-bottom').hidden=true;
+      $('#export-pdf').disabled=true; $('#outline-count').textContent='0';
+      $('#outline').innerHTML='<div class="outline-empty">文档标题将显示在这里</div>';
+      $('#word-count').textContent=''; $('#brand-name').textContent='莫兰迪阅读器';
+    }
+  }
+  renderLibrary();
+  await persistLibrary();
+}
+function renderLibrary() {
+  const list=$('#library-list');
+  const docs=state.files.filter(isMarkdownFile);
+  if(!docs.length) { list.innerHTML='<div class="library-empty">尚未添加文档</div>'; return; }
+  list.innerHTML=docs.map((file,index)=>{
+    const key=fileKey(file), active=file===state.file;
+    const label=key.includes('/')?key:key;
+    return '<div class="library-item'+(active?' active':'')+'" data-file-index="'+index+'">'+
+      '<button class="library-file" type="button" data-library-open="'+index+'" title="'+escapeHtml(label)+'">'+
+      '<span class="library-file-icon">'+icon('file-text',16)+'</span><span class="library-file-name">'+escapeHtml(label)+'</span></button>'+
+      '<button class="library-remove" type="button" data-library-remove="'+index+'" title="从文档库移除" aria-label="从文档库移除 '+escapeHtml(file.name)+'">×</button></div>';
+  }).join('');
+  list.querySelectorAll('[data-library-open]').forEach(button=>button.addEventListener('click',()=>{
+    const file=docs[Number(button.dataset.libraryOpen)];
+    if(!file||file===state.file) return;
+    state.file=file; renderLibrary(); renderDocument(); persistLibrary();
+    if(isMobile()) setSidebarOpen(false);
+  }));
+  list.querySelectorAll('[data-library-remove]').forEach(button=>button.addEventListener('click',async()=>{
+    const file=docs[Number(button.dataset.libraryRemove)];
+    if(file) await removeFromLibrary(file);
+  }));
 }
 async function restoreSession() {
   let db;
   try {
     db=await openSessionDb();
-    const record=await new Promise((resolve,reject)=>{ const tx=db.transaction(DB_STORE,'readonly'); const req=tx.objectStore(DB_STORE).get('last-session'); req.onsuccess=()=>resolve(req.result); req.onerror=()=>reject(req.error); });
+    const record=await readLibraryRecord(db);
     if(!record?.files?.length) return;
-    state.files=record.files.map(item=>{ const file=new File([item.data],item.name,{type:item.type,lastModified:item.lastModified}); Object.defineProperty(file,'webkitRelativePath',{configurable:true,value:item.relativePath}); return file; });
-    state.file=state.files[Math.min(record.selectedIndex || 0,state.files.length-1)];
-    await renderDocument();
-  } catch(error) { console.warn('IndexedDB restore failed',error); toast('上次文档暂存无法恢复，请重新打开文件'); }
+    state.files=record.files.map(item=>{
+      const file=new File([item.data],item.name,{type:item.type,lastModified:item.lastModified});
+      Object.defineProperty(file,'webkitRelativePath',{configurable:true,value:item.relativePath||item.name});
+      return file;
+    });
+    const docs=state.files.filter(isMarkdownFile);
+    state.file=docs.find(file=>filePath(file)===record.selectedPath)||docs[0]||null;
+    if(record.migrated) await new Promise((resolve,reject)=>{
+      const tx=db.transaction(DB_STORE,'readwrite'),store=tx.objectStore(DB_STORE);
+      store.put({files:record.files,selectedPath:state.file?filePath(state.file):'',savedAt:record.savedAt||Date.now()},LIBRARY_KEY);
+      store.delete(LEGACY_KEY); tx.oncomplete=resolve; tx.onerror=()=>reject(tx.error);
+    });
+    renderLibrary();
+    if(state.file) await renderDocument();
+  } catch(error) { console.warn('IndexedDB library restore failed',error); toast('文档库无法恢复，请重新打开文档'); }
   finally { db?.close(); }
 }
 
@@ -269,14 +350,17 @@ function resolveLocalImages(root) {
 }
 function objectUrl(file) { if(!state.objectUrls.has(file)) state.objectUrls.set(file,URL.createObjectURL(file)); return state.objectUrls.get(file); }
 async function renderDocument() {
-  if(!state.file||state.rendering) return;
-  state.rendering=true;
+  if(!state.file) return;
+  const file=state.file, renderId=++state.renderVersion;
   try {
-    const source=await state.file.text(), fm=parseFrontmatter(source), md=makeMarkdown(), tokens=md.parse(fm.markdown,{});
+    const source=await file.text();
+    if(renderId!==state.renderVersion) return;
+    const fm=parseFrontmatter(source), md=makeMarkdown(), tokens=md.parse(fm.markdown,{});
     transformCallouts(tokens,md);
     const toc=buildToc(tokens);
     for(const token of tokens) if(token.type==='fence') { token.type='html_block'; token.content=await renderCode(token); token.tag=''; token.nesting=0; token.block=true; token.children=null; }
     const body=md.renderer.render(tokens,md.options,{});
+    if(renderId!==state.renderVersion) return;
     const safe=DOMPurify.sanitize(fm.html+body,{ADD_TAGS:['foreignObject'],ADD_ATTR:['style','class','id','target','rel','data-callout-title','data-callout-icon','data-callout-type','open']});
     $('#document').innerHTML=safe.replace(/<p>\[TOC\]<\/p>/i,toc);
     resolveLocalImages($('#document'));
@@ -285,29 +369,31 @@ async function renderDocument() {
     await mermaid.run({nodes:$('#document').querySelectorAll('.mermaid')});
     $('#welcome').hidden=true; $('#document').hidden=false; $('#reader-bottom').hidden=false;
     $('#export-pdf').disabled=false;
-    $('#file-card').classList.remove('empty'); $('#file-card').innerHTML=`<div class="file-icon">${icon('file-text',20)}</div><div class="file-meta"><strong>${escapeHtml(state.file.name)}</strong><span>${(source.length).toLocaleString()} 字符</span></div>`;
+    renderLibrary();
     $('#word-count').textContent=`${source.length.toLocaleString()} 字符 · ${tokens.filter(t=>t.type==='heading_open').length} 个标题`;
     $('#outline-count').textContent=String(state.toc.length);
     $('#outline').innerHTML=state.toc.length?state.toc.map(h=>`<a class="outline-link level-${h.level}" href="#${encodeURIComponent(h.id)}" title="${escapeHtml(h.text)}"><span class="outline-number">${h.number}</span><span>${escapeHtml(h.text)}</span></a>`).join(''):'<div class="outline-empty">没有检测到标题</div>';
     $('#outline').querySelectorAll('a').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();const id=decodeURIComponent(a.hash.slice(1));document.getElementById(id)?.scrollIntoView({behavior:'smooth',block:'start'});}));
     removeDuplicateTocHeading($('#document'));
-    $('#brand-name').textContent=state.file.name;
+    $('#brand-name').textContent=file.name;
 
-  } catch(error) { console.error(error); toast('渲染失败：'+error.message); }
-  finally { state.rendering=false; }
+  } catch(error) { if(renderId===state.renderVersion) { console.error(error); toast('渲染失败：'+error.message); } }
 }
 function openFiles(files) {
-  const list=[...files]; if(!list.length) return;
-  state.files=list;
-  const markdownFiles=list.filter(f=>/\.(md|markdown|mdown|mkd)$/i.test(f.name));
-  const mdFile=markdownFiles.find(f=>/^readme\.md$/i.test(f.name))||markdownFiles[0];
-  if(!mdFile) { toast('请选择 Markdown 文件'); return; }
-  state.file=mdFile; renderDocument(); saveSession();
+  const incoming=[...files]; if(!incoming.length) return;
+  const markdownFiles=incoming.filter(isMarkdownFile);
+  if(!markdownFiles.length) { toast('请选择 Markdown 文件'); return; }
+  const known=new Map(state.files.map(file=>[fileKey(file),file]));
+  incoming.forEach(file=>known.set(fileKey(file),file));
+  state.files=[...known.values()];
+  const mdFile=markdownFiles.find(file=>/^readme\.md$/i.test(file.name))||markdownFiles[0];
+  state.file=state.files.find(file=>fileKey(file)===fileKey(mdFile))||mdFile;
+  renderLibrary(); renderDocument(); persistLibrary();
 }
 $('#open-file').onclick=$('#welcome-open').onclick=()=>$('#file-input').click();
-$('#file-input').onchange=e=>openFiles(e.target.files);
+$('#file-input').onchange=e=>{openFiles(e.target.files);e.target.value='';};
 $('#folder-open').onclick=()=>$('#folder-input').click();
-$('#folder-input').onchange=e=>openFiles(e.target.files);
+$('#folder-input').onchange=e=>{openFiles(e.target.files);e.target.value='';};
 $('#theme-toggle').onclick=()=>setTheme(state.theme==='light'?'dark':'light');
 $('#export-pdf').onclick=async()=>{
   if(!state.file||$('#export-pdf').disabled) return;
