@@ -96,22 +96,51 @@ function makeMarkdown() {
 const aliases={summary:'abstract',tldr:'abstract',hint:'tip',important:'tip',check:'success',done:'success',help:'question',faq:'question',caution:'warning',attention:'warning',fail:'failure',missing:'failure',error:'danger',cite:'quote'};
 const calloutTitles={note:'说明',abstract:'摘要',info:'信息',todo:'待办',tip:'提示',success:'成功',question:'问题',warning:'警告',failure:'失败',danger:'危险',bug:'缺陷',example:'示例',quote:'引用',highlight:'重点'};
 function transformCallouts(tokens, md) {
-  for(let i=0;i<tokens.length;i++) {
+  for(let i=tokens.length-1;i>=0;i--) {
     if(tokens[i].type!=='blockquote_open') continue;
-    const close=tokens.findIndex((t,j)=>j>i&&t.type==='blockquote_close'); if(close<0) continue;
-    const inline=tokens.slice(i+1,close).find(t=>t.type==='inline'); if(!inline) continue;
-    const first=inline.content.split('\n')[0];
-    const match=first.match(/^\s*\[!([\w-]+)\]([+-])?(?:\s+(.*))?\s*$/i); if(!match) continue;
-    const raw=match[1].toLowerCase(), type=aliases[raw]||raw, title=match[3]?.trim()||calloutTitles[type]||raw.toUpperCase();
+    let depth=1, close=-1;
+    for(let j=i+1;j<tokens.length;j++) {
+      if(tokens[j].type==='blockquote_open') depth++;
+      if(tokens[j].type==='blockquote_close'&&--depth===0) { close=j; break; }
+    }
+    if(close<0) continue;
+    let pOpen=-1, inlineIndex=-1, pClose=-1;
+    for(let j=i+1;j<close;j++) {
+      if(pOpen<0&&tokens[j].type==='paragraph_open') pOpen=j;
+      else if(pOpen>=0&&inlineIndex<0&&tokens[j].type==='inline') inlineIndex=j;
+      else if(inlineIndex>=0&&pClose<0&&tokens[j].type==='paragraph_close') { pClose=j; break; }
+    }
+    if(inlineIndex<0||pOpen<0||pClose<0) continue;
+    const inline=tokens[inlineIndex], first=inline.content.split('\\n')[0];
+    const match=first.match(/^\\s*\\[!([\\w-]+)\\]([+-])?(?:\\s+(.*))?\\s*$/i);
+    if(!match) continue;
+    const raw=match[1].toLowerCase(), type=aliases[raw]||raw;
+    const canonical=calloutTitles[type]?type:'note';
+    const title=match[3]?.trim()||calloutTitles[type]||raw.toUpperCase();
     const iconMap={note:'✎',abstract:'▤',info:'ⓘ',todo:'□',tip:'✦',success:'✓',question:'?',warning:'⚠',failure:'✕',danger:'⚡',bug:'⌘',example:'◇',quote:'❝',highlight:'✧'};
-    tokens[i].attrJoin('class',`mg-callout mg-callout-${calloutTitles[type]?type:'note'}`);
-    tokens[i].attrSet('data-callout-title',title); tokens[i].attrSet('data-callout-icon',iconMap[type]||'ⓘ');
+    const glyph=iconMap[canonical]||'ⓘ';
+    tokens[i].attrJoin('class',`mg-callout mg-callout-${canonical}`);
+    tokens[i].attrSet('data-callout-title',title);
+    tokens[i].attrSet('data-callout-icon',glyph);
     tokens[i].attrSet('data-callout-type',raw);
-    const rest=inline.content.slice(first.length).replace(/^\s*\n?/,'');
-    if(rest) { inline.content=rest; const parsed=md.parseInline(rest,{}).find(t=>t.type==='inline'); inline.children=parsed?.children||[]; }
-    else {
-      const p=tokens.findIndex((t,j)=>j>i&&j<close&&t.type==='paragraph_open');
-      if(p>=0) tokens.splice(p,3);
+    const rest=inline.content.slice(first.length).replace(/^\\s*\\n?/,'');
+    if(rest) {
+      inline.content=rest;
+      const parsed=md.parseInline(rest,{}).find(t=>t.type==='inline');
+      inline.children=parsed?.children||[];
+    } else {
+      const count=pClose-pOpen+1;
+      tokens.splice(pOpen,count);
+      close-=count;
+    }
+    const fold=match[2];
+    if(fold) {
+      const detailsClass=`mg-callout-details mg-callout-details-${canonical}`;
+      const open=fold==='+';
+      const html=(content)=>({type:'html_block',tag:'',attrs:null,map:null,nesting:0,level:tokens[i].level||0,children:null,content,markup:'',info:'',meta:null,block:true,hidden:false});
+      tokens.splice(close+1,0,html('</details>\\n'));
+      tokens.splice(i+1,0,html(`<summary><span class="mg-callout-icon" aria-hidden="true">${glyph}</span><span class="mg-callout-summary-title">${escapeHtml(title)}</span></summary>\\n`));
+      tokens.splice(i,0,html(`<details class="${detailsClass}" data-callout-type="${escapeHtml(raw)}"${open?' open':''}>\\n`));
     }
   }
 }
@@ -186,7 +215,7 @@ $('#file-input').onchange=e=>openFiles(e.target.files);
 $('#folder-open').onclick=()=>$('#folder-input').click();
 $('#folder-input').onchange=e=>openFiles(e.target.files);
 $('#theme-toggle').onclick=()=>setTheme(state.theme==='light'?'dark':'light');
-$('#export-pdf').onclick=()=>{ if(!state.file)return; window.print(); };
+$('#export-pdf').onclick=()=>{ if(!state.file)return; const folded=[...$('#document').querySelectorAll('details.mg-callout-details')].map(el=>({el,open:el.open})); folded.forEach(x=>x.el.open=true); window.print(); window.addEventListener('afterprint',()=>folded.forEach(x=>x.el.open=x.open),{once:true}); };
 $('#sidebar-toggle').onclick=()=>{state.sidebar=!state.sidebar;$('#sidebar').classList.toggle('collapsed',!state.sidebar);$('#sidebar-toggle').innerHTML=icon(state.sidebar?'panel-left-close':'panel-left-open',17);createIcons();};
 const workspace=$('.reader-area');
 workspace.addEventListener('dragover',e=>{e.preventDefault();$('#drop-overlay').classList.add('visible');});
