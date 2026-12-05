@@ -327,11 +327,13 @@ $('#export-pdf').onclick=async()=>{
       filename,
       image:{type:'jpeg',quality:0.97},
       html2canvas:{
-        scale:2,useCORS:true,allowTaint:false,backgroundColor:background,logging:false,scrollY:0,
+        scale:2,useCORS:true,allowTaint:false,backgroundColor:background,logging:false,scrollY:0,windowWidth:794,
         onclone:clonedDocument=>{
           const content=clonedDocument.querySelector('#document');
-          if(content){content.style.maxWidth='none';content.style.width='100%';content.style.margin='0';content.style.boxSizing='border-box';content.style.padding='18mm 17mm 20mm';content.style.backgroundColor=background;content.style.webkitPrintColorAdjust='exact';content.style.printColorAdjust='exact';}
+          if(content){content.style.maxWidth='none';content.style.width='210mm';content.style.minWidth='210mm';content.style.margin='0';content.style.boxSizing='border-box';content.style.padding='18mm 17mm 20mm';content.style.backgroundColor=background;content.style.webkitPrintColorAdjust='exact';content.style.printColorAdjust='exact';}
+          clonedDocument.documentElement.style.width='210mm';
           clonedDocument.documentElement.style.backgroundColor=background;
+          clonedDocument.body.style.width='210mm';
           clonedDocument.body.style.margin='0';
           clonedDocument.body.style.backgroundColor=background;
           clonedDocument.body.style.webkitPrintColorAdjust='exact';
@@ -354,7 +356,7 @@ const workspace=$('.reader-area');
 workspace.addEventListener('dragover',e=>{e.preventDefault();$('#drop-overlay').classList.add('visible');});
 workspace.addEventListener('dragleave',e=>{if(!workspace.contains(e.relatedTarget))$('#drop-overlay').classList.remove('visible');});
 workspace.addEventListener('drop',e=>{e.preventDefault();$('#drop-overlay').classList.remove('visible');openFiles(e.dataTransfer.files);});
-document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='o'){e.preventDefault();$('#file-input').click();} if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='p'&&state.file){e.preventDefault();window.print();}});
+document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='o'){e.preventDefault();$('#file-input').click();} if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='p'&&state.file){e.preventDefault();$('#export-pdf').click();}});
 const backToTop=$('#back-to-top');
 function updateBackToTop() {
   const scrollTop=Math.max(window.scrollY||0,document.documentElement.scrollTop||0,$('.reader-area').scrollTop||0);
