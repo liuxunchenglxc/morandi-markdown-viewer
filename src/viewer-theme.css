@@ -29,6 +29,12 @@ body.vscode-light { background:#FBFDFB; }
 
 /* Web fonts: GB2312 subset for Chinese text and JetBrains Mono for code. */
 @font-face{font-family:"Alibaba PuHuiTi 3.0";font-style:normal;font-weight:400;font-display:swap;src:url("https://cdn.jsdelivr.net/gh/ZaneL1u/TTF-Min@60b8abc967bb35c90767ebdf48235aa9943ac3a9/dist/ttf%2Botf%E9%98%BF%E9%87%8C%E5%B7%B4%E5%B7%B4%E6%99%AE%E6%83%A0%E4%BD%93/AlibabaPuHuiTi-3-55-Regular.ttf") format("truetype")}
+@font-face{font-family:"Alibaba PuHuiTi 3.0";font-style:normal;font-weight:700;font-display:swap;src:url("https://cdn.jsdelivr.net/gh/ZaneL1u/TTF-Min@60b8abc967bb35c90767ebdf48235aa9943ac3a9/dist/ttf%2Botf%E9%98%BF%E9%87%8C%E5%B7%B4%E5%B7%B4%E6%99%AE%E6%83%A0%E4%BD%93/AlibabaPuHuiTi-3-85-Bold.ttf") format("truetype")}
 @font-face{font-family:"JetBrains Mono";font-style:normal;font-weight:400;font-display:swap;src:url("https://cdn.jsdelivr.net/gh/JetBrains/JetBrainsMono@v2.304/fonts/webfonts/JetBrainsMono-Regular.woff2") format("woff2")}
 @font-face{font-family:"JetBrains Mono";font-style:normal;font-weight:700;font-display:swap;src:url("https://cdn.jsdelivr.net/gh/JetBrains/JetBrainsMono@v2.304/fonts/webfonts/JetBrainsMono-Bold.woff2") format("woff2")}
 :root{font-family:"Alibaba PuHuiTi 3.0","Noto Sans SC",system-ui,sans-serif}
+
+/* Use the embedded web fonts for both regular and bold text, including code. */
+.markdown-body{font-family:"Alibaba PuHuiTi 3.0","Noto Sans SC",system-ui,sans-serif;font-synthesis:none}
+.markdown-body pre,.markdown-body code,.markdown-body kbd,.markdown-body samp{font-family:"JetBrains Mono",ui-monospace,monospace}
+.markdown-body strong,.markdown-body b{font-weight:700}

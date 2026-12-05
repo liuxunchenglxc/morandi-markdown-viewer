@@ -188,12 +188,26 @@ function transformCallouts(tokens, md) {
 function buildToc(tokens) {
   const headings=[];
   const counters=[];
-  let previousLevel=0;
-  const hasTocMarker=tokens.some(token=>token.type==='inline'&&/^\[TOC\]$/i.test(token.content.trim()));
-  for(let i=0;i<tokens.length;i++) if(tokens[i].type==='heading_open') {
-    const inline=tokens[i+1]; const text=(inline?.children||[]).map(t=>t.content||'').join('').trim(); const id=tokens[i].attrGet('id');
-    if(hasTocMarker&&/^目录\s+content$/i.test(text)){ tokens.splice(i,3); i-=1; continue; }
-    if(id&&text&&!/^目录$|^table of contents$/i.test(text)) { const level=Number(tokens[i].tag.slice(1)); if(previousLevel===0){ counters[1]=1; for(let d=2;d<=level;d++) counters[d]=1; } else { for(let d=previousLevel+1;d<level;d++) counters[d]=1; counters[level]=(counters[level]||0)+1; } counters.length=level+1; previousLevel=level; headings.push({id,text,level,number:counters.slice(1,level+1).join('.')}); }
+  // Remove source-document TOC headings unconditionally: the reader renders its own single TOC title.
+  for(let i=0;i<tokens.length;i++) {
+    if(tokens[i].type!=='heading_open') continue;
+    const inline=tokens[i+1];
+    const text=(inline?.children||[]).map(t=>t.content||'').join('').replace(/\s+/g,' ').trim();
+    if(/^(?:目录(?:\s+content)?|table of contents)$/i.test(text)) { tokens.splice(i,3); i--; }
+  }
+  for(let i=0;i<tokens.length;i++) {
+    if(tokens[i].type!=='heading_open') continue;
+    const level=Number(tokens[i].tag.slice(1));
+    if(level<2) continue; // H1 is the document title, not a TOC entry.
+    const inline=tokens[i+1];
+    const text=(inline?.children||[]).map(t=>t.content||'').join('').trim();
+    const id=tokens[i].attrGet('id');
+    if(!id||!text) continue;
+    for(let depth=2;depth<level;depth++) counters[depth]??=1;
+    counters[level]=(counters[level]||0)+1;
+    for(let depth=level+1;depth<counters.length;depth++) counters[depth]=0;
+    counters.length=level+1;
+    headings.push({id,text,level,number:counters.slice(2,level+1).join('.')});
   }
   state.toc=headings;
   return headings.length?`<div class="md-toc"><div class="md-toc-title">目录</div><ol>${headings.map(h=>`<li class="level-${h.level}"><a href="#${encodeURIComponent(h.id)}"><span class="toc-number">${h.number}</span> ${escapeHtml(h.text)}</a></li>`).join('')}</ol></div>`:'';
