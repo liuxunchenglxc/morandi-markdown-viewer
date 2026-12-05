@@ -186,7 +186,7 @@ function transformCallouts(tokens, md) {
 function removeDuplicateTocHeading(root) {
   const toc=root.querySelector('.md-toc');
   if(!toc) return;
-  const normalize=value=>String(value||'').normalize('NFKC').replace(/[\\u200B-\\u200D\\uFEFF]/g,'').replace(/[\\s\\u00a0]+/g,'').toLowerCase();
+  const normalize=value=>String(value||'').normalize('NFKC').replace(/[\u200B-\u200D\uFEFF]/g,'').replace(/[\s\u00a0]+/g,'').toLowerCase();
   const isTocLabel=element=>{
     if(!element||!element.matches('h1,h2,h3,h4,h5,h6,p,div')) return false;
     const label=normalize(element.textContent);
