@@ -92,3 +92,16 @@
 /* Keep TOC numbering in a muted violet palette. */
 .toc-number{color:#796b91;}
 :root[data-theme=dark] .toc-number{color:#b7a8d0;}
+
+/* Persistent local document library */
+.library-list{display:flex;flex-direction:column;gap:4px;margin:13px 0 28px;max-height:34vh;overflow:auto;overscroll-behavior:contain}
+.library-empty{padding:13px 10px;border-radius:10px;background:var(--ui-bg);color:var(--ui-muted);font-size:11px}
+.library-item{display:flex;align-items:center;gap:3px;min-width:0;padding:3px;border-radius:10px;background:transparent}
+.library-item.active{background:var(--ui-bg)}
+.library-file{display:flex;align-items:center;gap:9px;flex:1;min-width:0;padding:8px 6px;border:0;background:transparent;color:var(--ui-ink);text-align:left;cursor:pointer;border-radius:7px}
+.library-file:hover{color:var(--ui-green)}
+.library-file-icon{display:grid;place-items:center;flex:0 0 18px;color:var(--ui-green)}
+.library-file-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px}
+.library-remove{width:28px;height:28px;flex:0 0 28px;border:0;border-radius:8px;background:transparent;color:var(--ui-muted);font-size:20px;line-height:1;cursor:pointer}
+.library-remove:hover{background:rgba(222,116,135,.13);color:var(--ui-rose)}
+@media(max-width:760px){.library-list{max-height:32vh}.library-file{padding:10px 7px}.library-file-name{font-size:13px}.library-remove{width:36px;height:36px;flex-basis:36px}}
