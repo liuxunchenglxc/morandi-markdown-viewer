@@ -1,6 +1,6 @@
 import './app.css';
 import './viewer-theme.css';
-import { createIcons, Sun, Moon, FolderOpen, FileText, Printer, PanelLeftClose, PanelLeftOpen, ListTree, ChevronDown, X, Upload, BookOpen, ShieldCheck, AlertCircle, LoaderCircle } from 'lucide';
+
 import MarkdownIt from 'markdown-it';
 import anchor from 'markdown-it-anchor';
 import footnote from 'markdown-it-footnote';
@@ -16,7 +16,19 @@ import { transformerNotationDiff, transformerNotationHighlight, transformerNotat
 
 const $ = (selector) => document.querySelector(selector);
 const state = { theme: 'light', file: null, files: [], objectUrls: new Map(), toc: [], sidebar: true, rendering: false };
-const icon = (name, size=18) => `<i data-lucide="${name}" width="${size}" height="${size}"></i>`;
+const iconPaths = {
+  'folder-open':'<path d="m6 14 1.5-7h12L21 14"/><path d="M3 19h18l-2-8H5z"/><path d="M3 8V5h6l2 2h10v2"/>',
+  moon:'<path d="M20.985 12.486A9 9 0 1 1 11.514 3.015a7 7 0 0 0 9.471 9.471"/>',
+  sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/>',
+  printer:'<path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v8H6z"/>',
+  'file-text':'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8m-8 4h8"/>',
+  'panel-left-close':'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18m8-12-3 3 3 3"/>',
+  'panel-left-open':'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18m5-12 3 3-3 3"/>',
+  'shield-check':'<path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11"/><path d="m9 12 2 2 4-4"/>',
+  upload:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5m5-5v12"/>'
+};
+const icon = (name,size=18) => `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${iconPaths[name]||iconPaths['file-text']}</svg>`;
+const createIcons = () => {};
 
 $('#app').innerHTML = `
   <header class="topbar">
@@ -59,7 +71,6 @@ $('#app').innerHTML = `
   </main>
   <div class="toast" id="toast" role="status"></div>
 `;
-createIcons({ icons: { Sun, Moon, FolderOpen, FileText, Printer, PanelLeftClose, PanelLeftOpen, ListTree, ChevronDown, X, Upload, BookOpen, ShieldCheck, AlertCircle, LoaderCircle } });
 
 function toast(message) { const el=$('#toast'); el.textContent=message; el.classList.add('show'); clearTimeout(el._timer); el._timer=setTimeout(()=>el.classList.remove('show'),2800); }
 function setTheme(theme) {
