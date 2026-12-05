@@ -1,0 +1,237 @@
+import './app.css';
+import './viewer-theme.css';
+
+import MarkdownIt from 'markdown-it';
+import anchor from 'markdown-it-anchor';
+import footnote from 'markdown-it-footnote';
+import mark from 'markdown-it-mark';
+import taskLists from 'markdown-it-task-lists';
+import texmath from 'markdown-it-texmath';
+import katex from 'katex';
+import 'katex/dist/katex.min.css';
+import DOMPurify from 'dompurify';
+import mermaid from 'mermaid';
+import { codeToHtml } from 'shiki';
+import { transformerNotationDiff, transformerNotationHighlight, transformerNotationWordHighlight } from '@shikijs/transformers';
+
+const $ = (selector) => document.querySelector(selector);
+const state = { theme: 'light', file: null, files: [], objectUrls: new Map(), toc: [], sidebar: true, rendering: false };
+const iconPaths = {
+  'folder-open':'<path d="m6 14 1.5-7h12L21 14"/><path d="M3 19h18l-2-8H5z"/><path d="M3 8V5h6l2 2h10v2"/>',
+  moon:'<path d="M20.985 12.486A9 9 0 1 1 11.514 3.015a7 7 0 0 0 9.471 9.471"/>',
+  sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/>',
+  printer:'<path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v8H6z"/>',
+  'file-text':'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8m-8 4h8"/>',
+  'panel-left-close':'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18m8-12-3 3 3 3"/>',
+  'panel-left-open':'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18m5-12 3 3-3 3"/>',
+  'shield-check':'<path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11"/><path d="m9 12 2 2 4-4"/>',
+  upload:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5m5-5v12"/>'
+};
+const icon = (name,size=18) => `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${iconPaths[name]||iconPaths['file-text']}</svg>`;
+const createIcons = () => {};
+
+$('#app').innerHTML = `
+  <header class="topbar">
+    <a class="brand" href="./" aria-label="Morandi Markdown Viewer"><span class="brand-mark">M</span><span class="brand-name">morandi<span>reader</span></span></a>
+    <div class="toolbar">
+      <button class="icon-btn" id="open-file" title="打开 Markdown" aria-label="打开 Markdown">${icon('folder-open')}</button>
+      <button class="icon-btn" id="theme-toggle" title="切换明暗模式" aria-label="切换明暗模式">${icon('moon')}</button>
+      <span class="toolbar-divider"></span>
+      <button class="icon-btn primary-icon" id="export-pdf" title="导出 PDF" aria-label="导出 PDF" disabled>${icon('printer')}</button>
+    </div>
+  </header>
+  <input id="file-input" type="file" accept=".md,.markdown,.mdown,.mkd,text/markdown,text/plain" hidden />
+  <input id="folder-input" type="file" webkitdirectory multiple hidden />
+  <main class="workspace">
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-head"><span class="eyebrow">LIBRARY</span><button class="subtle-btn" id="folder-open" title="打开文件夹" aria-label="打开文件夹">${icon('folder-open',16)}</button></div>
+      <div class="file-card empty" id="file-card"><div class="file-icon">${icon('file-text',20)}</div><div class="file-meta"><strong>尚未打开文件</strong><span>选择本地 Markdown</span></div></div>
+      <div class="outline-head"><span class="eyebrow">CONTENTS</span><span class="outline-count" id="outline-count">0</span></div>
+      <nav class="outline" id="outline"><div class="outline-empty">文档标题将显示在这里</div></nav>
+      <div class="sidebar-foot"><span class="privacy-dot"></span><span>本地处理 · 不上传文件</span></div>
+    </aside>
+    <section class="reader-area">
+      <div class="reader-toolbar">
+        <button class="icon-btn compact" id="sidebar-toggle" title="显示/隐藏目录" aria-label="显示/隐藏目录">${icon('panel-left-close',17)}</button>
+        <div class="breadcrumb"><span>DOCUMENT</span><span class="crumb-sep">/</span><strong id="doc-name">未打开文档</strong></div>
+        <div class="reader-actions"><span class="doc-status" id="doc-status">READY</span></div>
+      </div>
+      <div class="drop-overlay" id="drop-overlay"><div class="drop-card">${icon('upload',30)}<strong>放开以打开 Markdown</strong><span>文件在本地浏览器中读取</span></div></div>
+      <div class="welcome" id="welcome">
+        <div class="welcome-art"><div class="paper paper-back"></div><div class="paper paper-front"><span class="paper-line wide"></span><span class="paper-line"></span><span class="paper-line short"></span><span class="paper-heading"></span><span class="paper-line wide"></span><span class="paper-line"></span></div><span class="spark spark-one">✳</span><span class="spark spark-two">✦</span></div>
+        <span class="eyebrow welcome-kicker">A QUIET PLACE FOR WORDS</span>
+        <h1>让 Markdown，<em>安静地呈现。</em></h1>
+        <p>打开本地文档，专注阅读。需要时，一键导出 PDF。</p>
+        <button class="open-cta" id="welcome-open">${icon('folder-open',17)}<span>打开 Markdown 文件</span></button>
+        <div class="welcome-note">${icon('shield-check',14)}<span>所有内容仅在当前浏览器中处理</span></div>
+      </div>
+      <article class="document markdown-body" id="document" hidden></article>
+      <div class="reader-bottom" id="reader-bottom" hidden><span id="word-count"></span><span>MorandiGarden</span></div>
+    </section>
+  </main>
+  <div class="toast" id="toast" role="status"></div>
+`;
+
+function toast(message) { const el=$('#toast'); el.textContent=message; el.classList.add('show'); clearTimeout(el._timer); el._timer=setTimeout(()=>el.classList.remove('show'),2800); }
+function setTheme(theme) {
+  state.theme=theme;
+  document.body.classList.toggle('vscode-dark',theme==='dark');
+  document.body.classList.toggle('vscode-light',theme==='light');
+  document.documentElement.dataset.theme=theme;
+  $('#theme-toggle').innerHTML=icon(theme==='light'?'moon':'sun');
+  $('#theme-toggle').title=theme==='light'?'切换到暗色':'切换到浅色';
+  document.querySelector('meta[name="theme-color"]').content=theme==='light'?'#FBFDFB':'#171717';
+  const link=document.getElementById('markdown-theme');
+  if(link) link.href=import.meta.env.BASE_URL+(theme==='light'?'themes/morandi-vscode.css':'themes/morandi-dark-vscode.css');
+  if(state.file) renderDocument();
+}
+const themeLink=document.createElement('link'); themeLink.id='markdown-theme'; themeLink.rel='stylesheet'; themeLink.href='/themes/morandi-vscode.css'; document.head.append(themeLink);
+
+function parseFrontmatter(source) {
+  const match=source.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/);
+  if(!match) return { markdown:source, html:'' };
+  const rows=match[1].split(/\r?\n/).map(line=>line.match(/^([\w-]+):\s*(.*)$/)).filter(Boolean)
+    .map(([,key,value])=>`<tr><th>${escapeHtml(key)}</th><td>${escapeHtml(value.replace(/^["']|["']$/g,''))}</td></tr>`).join('');
+  return { markdown:source.slice(match[0].length), html:rows?`<table class="frontmatter"><tbody>${rows}</tbody></table>`:'' };
+}
+function escapeHtml(s='') { return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function makeMarkdown() {
+  const md=new MarkdownIt({html:true,linkify:true,breaks:false,typographer:false});
+  md.use(anchor,{permalink:false})
+    .use(footnote)
+    .use(mark)
+    .use(taskLists,{enabled:true,label:true})
+    .use(texmath,{engine:katex,delimiters:'dollars',katexOptions:{throwOnError:false,strict:'ignore'}});
+  return md;
+}
+const aliases={summary:'abstract',tldr:'abstract',hint:'tip',important:'tip',check:'success',done:'success',help:'question',faq:'question',caution:'warning',attention:'warning',fail:'failure',missing:'failure',error:'danger',cite:'quote'};
+const calloutTitles={note:'说明',abstract:'摘要',info:'信息',todo:'待办',tip:'提示',success:'成功',question:'问题',warning:'警告',failure:'失败',danger:'危险',bug:'缺陷',example:'示例',quote:'引用',highlight:'重点'};
+function transformCallouts(tokens, md) {
+  for(let i=tokens.length-1;i>=0;i--) {
+    if(tokens[i].type!=='blockquote_open') continue;
+    let depth=1, close=-1;
+    for(let j=i+1;j<tokens.length;j++) {
+      if(tokens[j].type==='blockquote_open') depth++;
+      if(tokens[j].type==='blockquote_close'&&--depth===0) { close=j; break; }
+    }
+    if(close<0) continue;
+    let pOpen=-1, inlineIndex=-1, pClose=-1;
+    for(let j=i+1;j<close;j++) {
+      if(pOpen<0&&tokens[j].type==='paragraph_open') pOpen=j;
+      else if(pOpen>=0&&inlineIndex<0&&tokens[j].type==='inline') inlineIndex=j;
+      else if(inlineIndex>=0&&pClose<0&&tokens[j].type==='paragraph_close') { pClose=j; break; }
+    }
+    if(inlineIndex<0||pOpen<0||pClose<0) continue;
+    const inline=tokens[inlineIndex], first=inline.content.split('\n')[0];
+    const match=first.match(/^\s*\[!([\w-]+)\]([+-])?(?:\s+(.*))?\s*$/i);
+    if(!match) continue;
+    const raw=match[1].toLowerCase(), type=aliases[raw]||raw;
+    const canonical=calloutTitles[type]?type:'note';
+    const title=match[3]?.trim()||calloutTitles[type]||raw.toUpperCase();
+    const iconMap={note:'✎',abstract:'▤',info:'ⓘ',todo:'□',tip:'✦',success:'✓',question:'?',warning:'⚠',failure:'✕',danger:'⚡',bug:'⌘',example:'◇',quote:'❝',highlight:'✧'};
+    const glyph=iconMap[canonical]||'ⓘ';
+    tokens[i].attrJoin('class',`mg-callout mg-callout-${canonical}`);
+    tokens[i].attrSet('data-callout-title',title);
+    tokens[i].attrSet('data-callout-icon',glyph);
+    tokens[i].attrSet('data-callout-type',raw);
+    const rest=inline.content.slice(first.length).replace(/^\s*\n?/,'');
+    if(rest) {
+      inline.content=rest;
+      const parsed=md.parseInline(rest,{}).find(t=>t.type==='inline');
+      inline.children=parsed?.children||[];
+    } else {
+      const count=pClose-pOpen+1;
+      tokens.splice(pOpen,count);
+      close-=count;
+    }
+    const fold=match[2];
+    if(fold) {
+      const detailsClass=`mg-callout-details mg-callout-details-${canonical}`;
+      const open=fold==='+';
+      const html=(content)=>({type:'html_block',tag:'',attrs:null,map:null,nesting:0,level:tokens[i].level||0,children:null,content,markup:'',info:'',meta:null,block:true,hidden:false});
+      tokens.splice(close+1,0,html('</details>\n'));
+      tokens.splice(i+1,0,html(`<summary><span class="mg-callout-icon" aria-hidden="true">${glyph}</span><span class="mg-callout-summary-title">${escapeHtml(title)}</span></summary>\n`));
+      tokens.splice(i,0,html(`<details class="${detailsClass}" data-callout-type="${escapeHtml(raw)}"${open?' open':''}>\n`));
+    }
+  }
+}
+function buildToc(tokens) {
+  const headings=[];
+  for(let i=0;i<tokens.length;i++) if(tokens[i].type==='heading_open') {
+    const inline=tokens[i+1]; const text=(inline?.children||[]).map(t=>t.content||'').join('').trim(); const id=tokens[i].attrGet('id');
+    if(id&&text&&!/^目录$|^table of contents$/i.test(text)) headings.push({id,text,level:Number(tokens[i].tag.slice(1))});
+  }
+  state.toc=headings;
+  return headings.length?`<div class="md-toc"><div class="md-toc-title">目录</div><ol>${headings.map(h=>`<li class="level-${h.level}"><a href="#${encodeURIComponent(h.id)}">${escapeHtml(h.text)}</a></li>`).join('')}</ol></div>`:'';
+}
+async function renderCode(token) {
+  const info=(token.info||'').trim(), lang=(info.split(/\s+/)[0]||'text').toLowerCase();
+  const file=info.match(/(?:^|\s)file=(?:"([^"]+)"|'([^']+)'|([^\s]+))/);
+  if(lang==='mermaid') return `<div class="mermaid">${escapeHtml(token.content.trim())}</div>`;
+  const transformers=[transformerNotationHighlight(),transformerNotationDiff({matchAlgorithm:'v3'}),transformerNotationWordHighlight()];
+  let html;
+  try { html=await codeToHtml(token.content,{lang,themes:{light:'min-light',dark:'night-owl'},defaultColor:false,transformers}); }
+  catch { html=await codeToHtml(token.content,{lang:'text',themes:{light:'min-light',dark:'night-owl'},defaultColor:false,transformers}); }
+  const filename=file?.[1]||file?.[2]||file?.[3];
+  return filename?`<figure class="code-frame"><figcaption class="code-frame-header"><span class="code-frame-filename">${escapeHtml(filename)}</span><span class="code-frame-language">${escapeHtml(lang)}</span></figcaption>${html}</figure>`:html;
+}
+function resolveLocalImages(root) {
+  for(const img of root.querySelectorAll('img[src]')) {
+    const src=img.getAttribute('src'); if(!src||/^(https?:|data:|blob:|#)/i.test(src)) continue;
+    const path=decodeURIComponent(src.split(/[?#]/)[0]).replace(/^\.\//,'');
+    const base=state.file?.webkitRelativePath||state.file?.name||'';
+    const dir=base.includes('/')?base.slice(0,base.lastIndexOf('/')+1):'';
+    const candidates=[dir+path,path,path.split('/').pop()];
+    const found=state.files.find(f=>candidates.includes(f.webkitRelativePath||f.name));
+    if(found) img.src=objectUrl(found);
+  }
+}
+function objectUrl(file) { if(!state.objectUrls.has(file)) state.objectUrls.set(file,URL.createObjectURL(file)); return state.objectUrls.get(file); }
+async function renderDocument() {
+  if(!state.file||state.rendering) return;
+  state.rendering=true; $('#doc-status').textContent='RENDERING';
+  try {
+    const source=await state.file.text(), fm=parseFrontmatter(source), md=makeMarkdown(), tokens=md.parse(fm.markdown,{});
+    transformCallouts(tokens,md);
+    const toc=buildToc(tokens);
+    for(const token of tokens) if(token.type==='fence') { token.type='html_block'; token.content=await renderCode(token); token.tag=''; token.nesting=0; token.block=true; token.children=null; }
+    const body=md.renderer.render(tokens,md.options,{});
+    const safe=DOMPurify.sanitize(fm.html+body,{ADD_TAGS:['foreignObject'],ADD_ATTR:['style','class','id','target','rel','data-callout-title','data-callout-icon','data-callout-type','open']});
+    $('#document').innerHTML=safe.replace(/<p>\[TOC\]<\/p>/i,toc);
+    resolveLocalImages($('#document'));
+    $('#document').querySelectorAll('a[href^="http"]').forEach(a=>{a.target='_blank';a.rel='noopener noreferrer';});
+    mermaid.initialize({startOnLoad:false,securityLevel:'strict',theme:state.theme==='dark'?'dark':'neutral',fontFamily:'inherit',flowchart:{htmlLabels:true,curve:'basis'}});
+    await mermaid.run({nodes:$('#document').querySelectorAll('.mermaid')});
+    $('#welcome').hidden=true; $('#document').hidden=false; $('#reader-bottom').hidden=false;
+    $('#export-pdf').disabled=false; $('#doc-name').textContent=state.file.name; $('#doc-status').textContent='RENDERED';
+    $('#file-card').classList.remove('empty'); $('#file-card').innerHTML=`<div class="file-icon">${icon('file-text',20)}</div><div class="file-meta"><strong>${escapeHtml(state.file.name)}</strong><span>${(source.length).toLocaleString()} 字符</span></div>`;
+    $('#word-count').textContent=`${source.length.toLocaleString()} 字符 · ${tokens.filter(t=>t.type==='heading_open').length} 个标题`;
+    $('#outline-count').textContent=String(state.toc.length);
+    $('#outline').innerHTML=state.toc.length?state.toc.map(h=>`<a class="outline-link level-${h.level}" href="#${encodeURIComponent(h.id)}" title="${escapeHtml(h.text)}">${escapeHtml(h.text)}</a>`).join(''):'<div class="outline-empty">没有检测到标题</div>';
+    $('#outline').querySelectorAll('a').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();document.getElementById(decodeURIComponent(a.hash.slice(1)))?.scrollIntoView({behavior:'smooth',block:'start'});}));
+    createIcons({ icons: { Sun, Moon, FolderOpen, FileText, Printer, PanelLeftClose, PanelLeftOpen, ListTree, ChevronDown, X, Upload, BookOpen, ShieldCheck, AlertCircle, LoaderCircle } });
+  } catch(error) { console.error(error); toast('渲染失败：'+error.message); $('#doc-status').textContent='ERROR'; }
+  finally { state.rendering=false; }
+}
+function openFiles(files) {
+  const list=[...files]; if(!list.length) return;
+  state.files=list;
+  const markdownFiles=list.filter(f=>/\.(md|markdown|mdown|mkd)$/i.test(f.name));
+  const mdFile=markdownFiles.find(f=>/^readme\.md$/i.test(f.name))||markdownFiles[0];
+  if(!mdFile) { toast('请选择 Markdown 文件'); return; }
+  state.file=mdFile; renderDocument();
+}
+$('#open-file').onclick=$('#welcome-open').onclick=()=>$('#file-input').click();
+$('#file-input').onchange=e=>openFiles(e.target.files);
+$('#folder-open').onclick=()=>$('#folder-input').click();
+$('#folder-input').onchange=e=>openFiles(e.target.files);
+$('#theme-toggle').onclick=()=>setTheme(state.theme==='light'?'dark':'light');
+$('#export-pdf').onclick=()=>{ if(!state.file)return; const folded=[...$('#document').querySelectorAll('details.mg-callout-details')].map(el=>({el,open:el.open})); folded.forEach(x=>x.el.open=true); window.print(); window.addEventListener('afterprint',()=>folded.forEach(x=>x.el.open=x.open),{once:true}); };
+$('#sidebar-toggle').onclick=()=>{state.sidebar=!state.sidebar;$('#sidebar').classList.toggle('collapsed',!state.sidebar);$('#sidebar-toggle').innerHTML=icon(state.sidebar?'panel-left-close':'panel-left-open',17);createIcons();};
+const workspace=$('.reader-area');
+workspace.addEventListener('dragover',e=>{e.preventDefault();$('#drop-overlay').classList.add('visible');});
+workspace.addEventListener('dragleave',e=>{if(!workspace.contains(e.relatedTarget))$('#drop-overlay').classList.remove('visible');});
+workspace.addEventListener('drop',e=>{e.preventDefault();$('#drop-overlay').classList.remove('visible');openFiles(e.dataTransfer.files);});
+document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='o'){e.preventDefault();$('#file-input').click();} if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='p'&&state.file){e.preventDefault();window.print();}});
+window.addEventListener('beforeunload',()=>state.objectUrls.forEach(URL.revokeObjectURL));
+setTheme('light');
