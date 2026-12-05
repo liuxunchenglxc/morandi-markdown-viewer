@@ -169,7 +169,7 @@ async function renderDocument() {
     $('#outline-count').textContent=String(state.toc.length);
     $('#outline').innerHTML=state.toc.length?state.toc.map(h=>`<a class="outline-link level-${h.level}" href="#${encodeURIComponent(h.id)}" title="${escapeHtml(h.text)}">${escapeHtml(h.text)}</a>`).join(''):'<div class="outline-empty">没有检测到标题</div>';
     $('#outline').querySelectorAll('a').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();document.getElementById(decodeURIComponent(a.hash.slice(1)))?.scrollIntoView({behavior:'smooth',block:'start'});}));
-    createIcons();
+    createIcons({ icons: { Sun, Moon, FolderOpen, FileText, Printer, PanelLeftClose, PanelLeftOpen, ListTree, ChevronDown, X, Upload, BookOpen, ShieldCheck, AlertCircle, LoaderCircle } });
   } catch(error) { console.error(error); toast('渲染失败：'+error.message); $('#doc-status').textContent='ERROR'; }
   finally { state.rendering=false; }
 }
