@@ -309,7 +309,7 @@ $('#file-input').onchange=e=>openFiles(e.target.files);
 $('#folder-open').onclick=()=>$('#folder-input').click();
 $('#folder-input').onchange=e=>openFiles(e.target.files);
 $('#theme-toggle').onclick=()=>setTheme(state.theme==='light'?'dark':'light');
-$('#export-pdf').onclick=()=>{
+$('#export-pdf').onclick=async()=>{
   if(!state.file||$('#export-pdf').disabled) return;
   const folded=[...$('#document').querySelectorAll('details.mg-callout-details')].map(el=>({el,open:el.open}));
   const originalTitle=document.title;
@@ -321,6 +321,7 @@ $('#export-pdf').onclick=()=>{
     document.title=originalTitle;
   };
   window.addEventListener('afterprint',restore,{once:true});
+  await document.fonts.ready;
   window.print();
 };
 function setSidebarOpen(open) { state.sidebar=open; $('#sidebar').classList.toggle('collapsed',!open); $('#sidebar-toggle').innerHTML=icon(open?'panel-left-close':'panel-left-open',18); $('#sidebar-toggle').title=open?'隐藏目录':'显示目录'; $('#sidebar-toggle').setAttribute('aria-label',$('#sidebar-toggle').title); $('#sidebar-backdrop').classList.toggle('visible',open&&isMobile()); document.body.classList.toggle('sidebar-open',open&&isMobile()); }

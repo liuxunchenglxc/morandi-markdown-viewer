@@ -77,6 +77,7 @@ body.vscode-body {
   background: var(--mg-bg);
   color-scheme: dark;
   font-family: var(--mg-font-sans);
+  font-weight: 400;
   font-size: var(--mg-font-size);
   line-height: var(--mg-line-height);
   -webkit-font-smoothing: antialiased;
@@ -91,6 +92,7 @@ body.vscode-body .markdown-body {
   color: var(--mg-text);
   background: var(--mg-bg);
   font-family: var(--mg-font-sans);
+  font-weight: 400;
   font-size: 1rem;
   line-height: var(--mg-line-height);
   overflow-wrap: break-word;
@@ -110,6 +112,7 @@ body.vscode-body .markdown-body {
 
 .markdown-body em,
 .markdown-body i {
+  font-weight: 500;
   color: #D4C9C1;
 }
 
@@ -140,6 +143,13 @@ body.vscode-body .markdown-body {
   line-height: 1.4;
   letter-spacing: 0.035em;
 }
+
+.markdown-body h1,
+.markdown-body h2 { font-weight: 900; }
+.markdown-body h3,
+.markdown-body h4 { font-weight: 700; }
+.markdown-body h5,
+.markdown-body h6 { font-weight: 500; }
 
 .markdown-body h1 {
   margin-top: 0.3rem;
@@ -515,7 +525,7 @@ body.vscode-high-contrast.showEditorSelection li.code-line:hover::before {
 
 .markdown-body table.frontmatter th {
   color: #BDB2A7 !important;
-  font-weight: 600;
+  font-weight: 500;
   white-space: nowrap;
 }
 
@@ -665,7 +675,7 @@ body.vscode-high-contrast.showEditorSelection li.code-line:hover::before {
   padding-left: 1rem !important;
   color: #C5B09F;
   font-size: 0.98rem;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .markdown-body .md-toc-content > li > ul > li > ul > li > a {
@@ -1110,7 +1120,7 @@ body.vscode-dark .markdown-body pre.shiki code span[style*="--shiki-dark"] {
 .markdown-body .code-frame-filename {
   min-width: 0;
   overflow: hidden;
-  font-weight: 600;
+  font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
