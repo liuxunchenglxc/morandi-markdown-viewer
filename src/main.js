@@ -190,12 +190,11 @@ function transformCallouts(tokens, md) {
 function removeDuplicateTocHeading(root) {
   const toc=root.querySelector('.md-toc');
   if(!toc) return;
-  const normalize=value=>String(value||'').normalize('NFKC').replace(/[\\u200B-\\u200D\\uFEFF]/g,'').replace(/[\\s\\u00a0]+/g,'').toLowerCase();
+  const normalize=value=>String(value||'').normalize('NFKC').replace(/[\u200B-\u200D\uFEFF]/g,'').replace(/[\s\u00a0]+/g,'').toLowerCase();
   const isTocLabel=element=>{
     const label=normalize(element.textContent);
     return /^(?:目录)+$/.test(label)||label==='目录content'||label==='tableofcontents';
   };
-  // Remove only immediately adjacent source headings; preserve legitimate later sections named “目录”.
   let previous=toc.previousElementSibling;
   while(previous&&/^H[1-6]$/.test(previous.tagName)&&isTocLabel(previous)) {
     const remove=previous;
@@ -216,17 +215,24 @@ function removeDuplicateTocHeading(root) {
 function buildToc(tokens) {
   const headings=[];
   const counters=[];
-  // Remove source-document TOC headings unconditionally: the reader renders its own single TOC title.
+  // Remove a TOC label only when it is immediately before the [TOC] marker.
   for(let i=0;i<tokens.length;i++) {
-    if(tokens[i].type!=='heading_open') continue;
-    const inline=tokens[i+1];
-    const text=(inline?.children||[]).map(t=>t.content||'').join('').replace(/\s+/g,' ').trim();
-    if(/^(?:目录(?:\s+content)?|table of contents)$/i.test(text)) { tokens.splice(i,3); i--; }
+    if(tokens[i].type!=='inline'||tokens[i].content.trim().toUpperCase()!=='[TOC]') continue;
+    let close=i-1;
+    while(close>=0&&tokens[close].type==='paragraph_open') close--;
+    if(tokens[close]?.type!=='heading_close') continue;
+    const open=close-2, inline=close-1;
+    if(tokens[open]?.type!=='heading_open'||tokens[inline]?.type!=='inline') continue;
+    const label=(tokens[inline].children||[]).map(t=>t.content||'').join('').normalize('NFKC').replace(/[\u200B-\u200D\uFEFF]/g,'').replace(/[\s\u00a0]+/g,'').toLowerCase();
+    if(/^(?:目录)+$/.test(label)||label==='目录content'||label==='tableofcontents') {
+      tokens.splice(open,3);
+      i-=3;
+    }
   }
   for(let i=0;i<tokens.length;i++) {
     if(tokens[i].type!=='heading_open') continue;
     const level=Number(tokens[i].tag.slice(1));
-    if(level<2) continue; // H1 is the document title, not a TOC entry.
+    if(level<2) continue;
     const inline=tokens[i+1];
     const text=(inline?.children||[]).map(t=>t.content||'').join('').trim();
     const id=tokens[i].attrGet('id');
@@ -238,7 +244,9 @@ function buildToc(tokens) {
     headings.push({id,text,level,number:counters.slice(2,level+1).join('.')});
   }
   state.toc=headings;
-  return headings.length?`<div class="md-toc"><div class="md-toc-title">目录</div><ol>${headings.map(h=>`<li class="level-${h.level}"><a href="#${encodeURIComponent(h.id)}"><span class="toc-number">${h.number}</span> ${escapeHtml(h.text)}</a></li>`).join('')}</ol></div>`:'';
+  return headings.length
+    ? '<div class="md-toc"><div class="md-toc-title">目录</div><ol>' + headings.map(h=>'<li class="level-'+h.level+'"><a href="#'+encodeURIComponent(h.id)+'"><span class="toc-number">'+h.number+'</span> '+escapeHtml(h.text)+'</a></li>').join('') + '</ol></div>'
+    : '';
 }
 async function renderCode(token) {
   const info=(token.info||'').trim(), lang=(info.split(/\s+/)[0]||'text').toLowerCase();
