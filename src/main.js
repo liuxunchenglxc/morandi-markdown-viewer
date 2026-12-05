@@ -189,10 +189,10 @@ function buildToc(tokens) {
   const headings=[];
   const counters=[];
   let previousLevel=0;
-  const hasTocMarker=tokens.some(token=>token.type==='inline'&&/^\\[TOC\\]$/i.test(token.content.trim()));
+  const hasTocMarker=tokens.some(token=>token.type==='inline'&&/^\[TOC\]$/i.test(token.content.trim()));
   for(let i=0;i<tokens.length;i++) if(tokens[i].type==='heading_open') {
     const inline=tokens[i+1]; const text=(inline?.children||[]).map(t=>t.content||'').join('').trim(); const id=tokens[i].attrGet('id');
-    if(hasTocMarker&&/^目录\\s+content$/i.test(text)){ tokens.splice(i,3); i-=1; continue; }
+    if(hasTocMarker&&/^目录\s+content$/i.test(text)){ tokens.splice(i,3); i-=1; continue; }
     if(id&&text&&!/^目录$|^table of contents$/i.test(text)) { const level=Number(tokens[i].tag.slice(1)); if(previousLevel===0){ counters[1]=1; for(let d=2;d<=level;d++) counters[d]=1; } else { for(let d=previousLevel+1;d<level;d++) counters[d]=1; counters[level]=(counters[level]||0)+1; } counters.length=level+1; previousLevel=level; headings.push({id,text,level,number:counters.slice(1,level+1).join('.')}); }
   }
   state.toc=headings;
