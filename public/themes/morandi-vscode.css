@@ -127,12 +127,6 @@ body.vscode-body .markdown-body {
 
 /* Six-level heading palette */
 .markdown-body h1,
-.markdown-body h2 { font-weight: 900; }
-.markdown-body h3,
-.markdown-body h4 { font-weight: 700; }
-.markdown-body h5,
-.markdown-body h6 { font-weight: 500; }
-.markdown-body h1,
 .markdown-body h2,
 .markdown-body h3,
 .markdown-body h4,
@@ -146,6 +140,13 @@ body.vscode-body .markdown-body {
   line-height: 1.4;
   letter-spacing: 0.035em;
 }
+
+.markdown-body h1,
+.markdown-body h2 { font-weight: 900; }
+.markdown-body h3,
+.markdown-body h4 { font-weight: 700; }
+.markdown-body h5,
+.markdown-body h6 { font-weight: 500; }
 
 .markdown-body h1 {
   margin-top: 0.3rem;
