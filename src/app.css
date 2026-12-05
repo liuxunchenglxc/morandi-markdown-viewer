@@ -19,3 +19,29 @@
   .document{min-height:0}
   .reader-bottom{padding:12px 16px}
 }
+
+/* Mobile navigation: full-screen drawer with an always-visible close control. */
+.sidebar-head-actions{display:flex;align-items:center;gap:8px}
+.mobile-sidebar-close{display:none}
+.sidebar-backdrop{display:none}
+.outline-link{display:flex;align-items:flex-start;gap:8px;white-space:normal;overflow:visible;text-overflow:clip;line-height:1.55;min-height:34px}
+.outline-link>span:last-child{min-width:0;overflow-wrap:anywhere}
+@media(max-width:760px){
+  .sidebar{position:fixed;inset:66px 0 0;width:100vw;max-width:none;height:calc(100dvh - 66px);min-height:0;z-index:41;flex:0 0 100vw;padding:22px 22px max(20px,env(safe-area-inset-bottom));overflow:hidden;transform:translateX(0);transition:transform .22s ease;box-shadow:var(--ui-shadow)}
+  .sidebar.collapsed{width:100vw;flex-basis:100vw;padding:22px 22px max(20px,env(safe-area-inset-bottom));border-right:1px solid var(--ui-line);transform:translateX(-105%);pointer-events:none;overflow:hidden}
+  .sidebar-head{min-height:44px;padding:0 2px}
+  .mobile-sidebar-close{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:0 13px;border:1px solid var(--ui-line);border-radius:10px;background:var(--ui-bg);color:var(--ui-ink);font-size:13px;font-weight:600;cursor:pointer}
+  .sidebar-head-actions{gap:10px}
+  .sidebar-head-actions .subtle-btn{width:40px;height:40px}
+  .file-card{margin:14px 0 22px;padding:14px 12px}
+  .outline-head{padding:0 2px}
+  .outline{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;margin-top:12px;padding:0 0 14px}
+  .outline-link{font-size:14px;padding:10px 10px;min-height:42px;gap:10px;border-radius:9px}
+  .outline-link.level-2{padding-left:24px}
+  .outline-link.level-3{padding-left:38px}
+  .outline-link.level-4,.outline-link.level-5,.outline-link.level-6{padding-left:52px}
+  .sidebar-foot{flex:0 0 auto;margin-top:10px;padding:15px 4px max(8px,env(safe-area-inset-bottom));font-size:11px}
+  .sidebar-backdrop.visible{display:block;position:fixed;inset:66px 0 0;z-index:40;border:0;background:rgba(28,30,28,.38);backdrop-filter:blur(2px)}
+  .reader-toolbar{position:sticky;z-index:10}
+  .drop-overlay{left:0}
+}

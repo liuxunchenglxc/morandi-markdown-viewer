@@ -15,7 +15,9 @@ import { codeToHtml } from 'shiki';
 import { transformerNotationDiff, transformerNotationHighlight, transformerNotationWordHighlight } from '@shikijs/transformers';
 
 const $ = (selector) => document.querySelector(selector);
-const state = { theme: 'light', file: null, files: [], objectUrls: new Map(), toc: [], sidebar: !window.matchMedia('(max-width: 760px)').matches, rendering: false };
+const savedTheme = (() => { try { return localStorage.getItem('morandi-reader-theme') === 'dark' ? 'dark' : 'light'; } catch { return 'light'; } })();
+const isMobile = () => window.matchMedia('(max-width: 760px)').matches;
+const state = { theme: savedTheme, file: null, files: [], objectUrls: new Map(), toc: [], sidebar: !isMobile(), rendering: false };
 const iconPaths = {
   'folder-open':'<path d="m6 14 1.5-7h12L21 14"/><path d="M3 19h18l-2-8H5z"/><path d="M3 8V5h6l2 2h10v2"/>',
   moon:'<path d="M20.985 12.486A9 9 0 1 1 11.514 3.015a7 7 0 0 0 9.471 9.471"/>',
@@ -44,12 +46,13 @@ $('#app').innerHTML = `
   <input id="folder-input" type="file" webkitdirectory multiple hidden />
   <main class="workspace">
     <aside class="sidebar" id="sidebar">
-      <div class="sidebar-head"><span class="eyebrow">LIBRARY</span><button class="subtle-btn" id="folder-open" title="打开文件夹" aria-label="打开文件夹">${icon('folder-open',16)}</button></div>
+      <div class="sidebar-head"><span class="eyebrow">LIBRARY</span><div class="sidebar-head-actions"><button class="subtle-btn" id="folder-open" title="打开文件夹" aria-label="打开文件夹">${icon('folder-open',16)}</button><button class="mobile-sidebar-close" id="mobile-sidebar-close" title="收起侧边栏" aria-label="收起侧边栏">${icon('panel-left-close',18)}<span>收起目录</span></button></div></div>
       <div class="file-card empty" id="file-card"><div class="file-icon">${icon('file-text',20)}</div><div class="file-meta"><strong>尚未打开文件</strong><span>选择本地 Markdown</span></div></div>
       <div class="outline-head"><span class="eyebrow">CONTENTS</span><span class="outline-count" id="outline-count">0</span></div>
       <nav class="outline" id="outline"><div class="outline-empty">文档标题将显示在这里</div></nav>
       <div class="sidebar-foot"><span class="privacy-dot"></span><span>本地处理 · 不上传文件</span></div>
     </aside>
+    <button class="sidebar-backdrop" id="sidebar-backdrop" type="button" aria-label="关闭目录"></button>
     <section class="reader-area">
       <div class="reader-toolbar">
         <button class="icon-btn compact" id="sidebar-toggle" title="显示/隐藏目录" aria-label="显示/隐藏目录">${icon('panel-left-close',17)}</button>
@@ -101,6 +104,7 @@ async function restoreSession() {
 function toast(message) { const el=$('#toast'); el.textContent=message; el.classList.add('show'); clearTimeout(el._timer); el._timer=setTimeout(()=>el.classList.remove('show'),2800); }
 function setTheme(theme) {
   state.theme=theme;
+  try { localStorage.setItem('morandi-reader-theme', theme); } catch (error) { console.warn('Theme preference could not be saved:', error); }
   document.body.classList.toggle('vscode-dark',theme==='dark');
   document.body.classList.toggle('vscode-light',theme==='light');
   document.documentElement.dataset.theme=theme;
@@ -185,8 +189,10 @@ function buildToc(tokens) {
   const headings=[];
   const counters=[];
   let previousLevel=0;
+  const hasTocMarker=tokens.some(token=>token.type==='inline'&&/^\[TOC\]$/i.test(token.content.trim()));
   for(let i=0;i<tokens.length;i++) if(tokens[i].type==='heading_open') {
     const inline=tokens[i+1]; const text=(inline?.children||[]).map(t=>t.content||'').join('').trim(); const id=tokens[i].attrGet('id');
+    if(hasTocMarker&&/^目录\s+content$/i.test(text)){ tokens.splice(i,3); i-=1; continue; }
     if(id&&text&&!/^目录$|^table of contents$/i.test(text)) { const level=Number(tokens[i].tag.slice(1)); if(previousLevel===0){ counters[1]=1; for(let d=2;d<=level;d++) counters[d]=1; } else { for(let d=previousLevel+1;d<level;d++) counters[d]=1; counters[level]=(counters[level]||0)+1; } counters.length=level+1; previousLevel=level; headings.push({id,text,level,number:counters.slice(1,level+1).join('.')}); }
   }
   state.toc=headings;
@@ -237,7 +243,7 @@ async function renderDocument() {
     $('#outline-count').textContent=String(state.toc.length);
     $('#outline').innerHTML=state.toc.length?state.toc.map(h=>`<a class="outline-link level-${h.level}" href="#${encodeURIComponent(h.id)}" title="${escapeHtml(h.text)}"><span class="outline-number">${h.number}</span><span>${escapeHtml(h.text)}</span></a>`).join(''):'<div class="outline-empty">没有检测到标题</div>';
     $('#outline').querySelectorAll('a').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();document.getElementById(decodeURIComponent(a.hash.slice(1)))?.scrollIntoView({behavior:'smooth',block:'start'});}));
-    createIcons({ icons: { Sun, Moon, FolderOpen, FileText, Printer, PanelLeftClose, PanelLeftOpen, ListTree, ChevronDown, X, Upload, BookOpen, ShieldCheck, AlertCircle, LoaderCircle } });
+
   } catch(error) { console.error(error); toast('渲染失败：'+error.message); $('#doc-status').textContent='ERROR'; }
   finally { state.rendering=false; }
 }
@@ -255,12 +261,17 @@ $('#folder-open').onclick=()=>$('#folder-input').click();
 $('#folder-input').onchange=e=>openFiles(e.target.files);
 $('#theme-toggle').onclick=()=>setTheme(state.theme==='light'?'dark':'light');
 $('#export-pdf').onclick=()=>{ if(!state.file)return; const folded=[...$('#document').querySelectorAll('details.mg-callout-details')].map(el=>({el,open:el.open})); folded.forEach(x=>x.el.open=true); window.print(); window.addEventListener('afterprint',()=>folded.forEach(x=>x.el.open=x.open),{once:true}); };
-$('#sidebar-toggle').onclick=()=>{state.sidebar=!state.sidebar;$('#sidebar').classList.toggle('collapsed',!state.sidebar);$('#sidebar-toggle').innerHTML=icon(state.sidebar?'panel-left-close':'panel-left-open',17);createIcons();};
+function setSidebarOpen(open) { state.sidebar=open; $('#sidebar').classList.toggle('collapsed',!open); $('#sidebar-toggle').innerHTML=icon(open?'panel-left-close':'panel-left-open',17); $('#sidebar-backdrop').classList.toggle('visible',open&&isMobile()); document.body.classList.toggle('sidebar-open',open&&isMobile()); }
+$('#sidebar-toggle').onclick=()=>setSidebarOpen(!state.sidebar);
+$('#mobile-sidebar-close').onclick=()=>setSidebarOpen(false);
+$('#sidebar-backdrop').onclick=()=>setSidebarOpen(false);
+$('#outline').addEventListener('click',e=>{ if(e.target.closest('a')&&isMobile()) setSidebarOpen(false); });
+document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&state.sidebar&&isMobile()) setSidebarOpen(false); });
 const workspace=$('.reader-area');
 workspace.addEventListener('dragover',e=>{e.preventDefault();$('#drop-overlay').classList.add('visible');});
 workspace.addEventListener('dragleave',e=>{if(!workspace.contains(e.relatedTarget))$('#drop-overlay').classList.remove('visible');});
 workspace.addEventListener('drop',e=>{e.preventDefault();$('#drop-overlay').classList.remove('visible');openFiles(e.dataTransfer.files);});
 document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='o'){e.preventDefault();$('#file-input').click();} if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='p'&&state.file){e.preventDefault();window.print();}});
 window.addEventListener('beforeunload',()=>state.objectUrls.forEach(URL.revokeObjectURL));
-setTheme('light');
+setTheme(state.theme);
 restoreSession();
